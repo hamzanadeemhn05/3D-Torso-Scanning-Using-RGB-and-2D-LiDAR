@@ -1,0 +1,178 @@
+======================================================================
+SAM2 Human Body Masking Pipeline v7.3.0
+======================================================================
+
+RUNTIME CONFIGURATION:
+----------------------------------------
+  input_image_dir: /home/hamza/3D_Torso_Project/3dgs_dataset/raw_images
+  output_dir: /home/hamza/3D_Torso_Project/3dgs_dataset
+  sam2_repo_path: /home/hamza/3D_Torso_Project/sam2
+  sam2_checkpoint: None
+  sam2_config_name: None
+  device: cuda
+  offload_to_cpu: False
+  gpu_memory_threshold: 0.85
+  max_keyframe_interval: 40
+  min_keyframe_interval: 10
+  save_rgba: False
+  save_npz: False
+  enable_visualization: True
+  temporal_window_size: 5
+  ema_alpha: 0.3
+  enable_feature_preservation: True
+  min_sift_features: 50
+  target_feature_retention: 0.7
+  enable_edge_refinement: True
+  enable_confidence_morphology: True
+  enable_pose_validation: True
+  upper_body_only: True
+  torso_weight: 1.5
+  enable_auto_recovery: True
+  max_recovery_attempts: 3
+  enable_camera_motion: False
+  enable_motion_compensation: True
+  enable_optical_flow: False
+  enable_flow_guided_selection: True
+  enable_quality_estimation: False
+  lidar_dir: None
+  lidar_calibration_file: None
+  enable_lidar_validation: True
+  num_optimization_passes: 1
+  enable_auto_tuning: False
+  prompt_mode: auto
+  display_max_width: 1280
+  display_max_height: 900
+----------------------------------------
+SYSTEM INFORMATION:
+----------------------------------------
+  Python: 3.10.20
+  NumPy: 2.2.6
+  OpenCV: 4.13.0
+  PyTorch: 2.5.1+cu121
+  CUDA available: True
+  CUDA device: NVIDIA RTX A4000
+  psutil available: False
+----------------------------------------
+
+Loading images...
+Found 189 valid images
+
+Initializing processing components...
+
+Loading SAM2...
+Loading SAM2: sam2.1_hiera_large.pt
+DEBUG:sam2_masking:SAM2 API: Found add points method 'add_new_points_or_box'
+DEBUG:sam2_masking:SAM2 API: Found propagate method 'propagate_in_video'
+SAM2 API version detected: 2.0
+INFO:sam2_masking:SAM2 API version detected: 2.0
+SAM2 loaded successfully
+INFO:sam2_masking:SAM2 loaded successfully
+SAM2 loaded in 1.51s
+INFO:sam2_masking:SAM2 loaded in 1.51s
+frame loading (JPEG):   0%|          | 0/189 [00:00<?, ?it/s]frame loading (JPEG):   1%|          | 1/189 [00:00<00:19,  9.72it/s]frame loading (JPEG):   1%|          | 2/189 [00:00<00:19,  9.61it/s]frame loading (JPEG):   2%|▏         | 4/189 [00:00<00:18,  9.94it/s]frame loading (JPEG):   3%|▎         | 5/189 [00:00<00:18,  9.84it/s]frame loading (JPEG):   4%|▎         | 7/189 [00:00<00:18,  9.92it/s]frame loading (JPEG):   5%|▍         | 9/189 [00:00<00:18,  9.88it/s]frame loading (JPEG):   5%|▌         | 10/189 [00:01<00:18,  9.87it/s]frame loading (JPEG):   6%|▋         | 12/189 [00:01<00:17,  9.99it/s]frame loading (JPEG):   7%|▋         | 14/189 [00:01<00:17, 10.05it/s]frame loading (JPEG):   8%|▊         | 16/189 [00:01<00:17, 10.07it/s]frame loading (JPEG):  10%|▉         | 18/189 [00:01<00:16, 10.11it/s]frame loading (JPEG):  11%|█         | 20/189 [00:01<00:16, 10.10it/s]frame loading (JPEG):  12%|█▏        | 22/189 [00:02<00:16, 10.09it/s]frame loading (JPEG):  13%|█▎        | 24/189 [00:02<00:16, 10.09it/s]frame loading (JPEG):  14%|█▍        | 26/189 [00:02<00:16, 10.05it/s]frame loading (JPEG):  15%|█▍        | 28/189 [00:02<00:16, 10.03it/s]frame loading (JPEG):  16%|█▌        | 30/189 [00:02<00:15, 10.03it/s]frame loading (JPEG):  17%|█▋        | 32/189 [00:03<00:15, 10.00it/s]frame loading (JPEG):  18%|█▊        | 34/189 [00:03<00:15, 10.00it/s]frame loading (JPEG):  19%|█▊        | 35/189 [00:03<00:15,  9.99it/s]frame loading (JPEG):  19%|█▉        | 36/189 [00:03<00:15,  9.98it/s]frame loading (JPEG):  20%|█▉        | 37/189 [00:03<00:15,  9.97it/s]frame loading (JPEG):  20%|██        | 38/189 [00:03<00:15,  9.96it/s]frame loading (JPEG):  21%|██        | 39/189 [00:03<00:15,  9.95it/s]frame loading (JPEG):  21%|██        | 40/189 [00:04<00:15,  9.93it/s]frame loading (JPEG):  22%|██▏       | 42/189 [00:04<00:14,  9.97it/s]frame loading (JPEG):  23%|██▎       | 43/189 [00:04<00:14,  9.98it/s]frame loading (JPEG):  23%|██▎       | 44/189 [00:04<00:14,  9.97it/s]frame loading (JPEG):  24%|██▍       | 45/189 [00:04<00:14,  9.95it/s]frame loading (JPEG):  24%|██▍       | 46/189 [00:04<00:14,  9.94it/s]frame loading (JPEG):  25%|██▍       | 47/189 [00:04<00:14,  9.92it/s]frame loading (JPEG):  25%|██▌       | 48/189 [00:04<00:14,  9.93it/s]frame loading (JPEG):  26%|██▌       | 49/189 [00:04<00:14,  9.95it/s]frame loading (JPEG):  26%|██▋       | 50/189 [00:05<00:13,  9.94it/s]frame loading (JPEG):  27%|██▋       | 51/189 [00:05<00:13,  9.94it/s]frame loading (JPEG):  28%|██▊       | 52/189 [00:05<00:13,  9.92it/s]frame loading (JPEG):  28%|██▊       | 53/189 [00:05<00:13,  9.88it/s]frame loading (JPEG):  29%|██▊       | 54/189 [00:05<00:13,  9.81it/s]frame loading (JPEG):  29%|██▉       | 55/189 [00:05<00:13,  9.86it/s]frame loading (JPEG):  30%|██▉       | 56/189 [00:05<00:13,  9.89it/s]frame loading (JPEG):  30%|███       | 57/189 [00:05<00:13,  9.89it/s]frame loading (JPEG):  31%|███       | 58/189 [00:05<00:13,  9.91it/s]frame loading (JPEG):  31%|███       | 59/189 [00:05<00:13,  9.70it/s]frame loading (JPEG):  32%|███▏      | 60/189 [00:06<00:13,  9.76it/s]frame loading (JPEG):  33%|███▎      | 62/189 [00:06<00:12,  9.90it/s]frame loading (JPEG):  34%|███▍      | 64/189 [00:06<00:12,  9.97it/s]frame loading (JPEG):  35%|███▍      | 66/189 [00:06<00:12, 10.02it/s]frame loading (JPEG):  36%|███▌      | 68/189 [00:06<00:12, 10.08it/s]frame loading (JPEG):  37%|███▋      | 70/189 [00:07<00:11, 10.09it/s]frame loading (JPEG):  38%|███▊      | 72/189 [00:07<00:11, 10.12it/s]frame loading (JPEG):  39%|███▉      | 74/189 [00:07<00:11, 10.01it/s]frame loading (JPEG):  40%|████      | 76/189 [00:07<00:11, 10.08it/s]frame loading (JPEG):  41%|████▏     | 78/189 [00:07<00:10, 10.14it/s]frame loading (JPEG):  42%|████▏     | 80/189 [00:08<00:10, 10.15it/s]frame loading (JPEG):  43%|████▎     | 82/189 [00:08<00:10, 10.16it/s]frame loading (JPEG):  44%|████▍     | 84/189 [00:08<00:10, 10.18it/s]frame loading (JPEG):  46%|████▌     | 86/189 [00:08<00:10, 10.19it/s]frame loading (JPEG):  47%|████▋     | 88/189 [00:08<00:09, 10.23it/s]frame loading (JPEG):  48%|████▊     | 90/189 [00:08<00:09, 10.25it/s]frame loading (JPEG):  49%|████▊     | 92/189 [00:09<00:09, 10.24it/s]frame loading (JPEG):  50%|████▉     | 94/189 [00:09<00:09, 10.24it/s]frame loading (JPEG):  51%|█████     | 96/189 [00:09<00:09, 10.23it/s]frame loading (JPEG):  52%|█████▏    | 98/189 [00:09<00:09, 10.08it/s]frame loading (JPEG):  53%|█████▎    | 100/189 [00:09<00:09,  9.88it/s]frame loading (JPEG):  54%|█████▍    | 102/189 [00:10<00:08,  9.96it/s]frame loading (JPEG):  55%|█████▌    | 104/189 [00:10<00:08, 10.03it/s]frame loading (JPEG):  56%|█████▌    | 106/189 [00:10<00:08, 10.06it/s]frame loading (JPEG):  57%|█████▋    | 108/189 [00:10<00:08, 10.08it/s]frame loading (JPEG):  58%|█████▊    | 110/189 [00:10<00:07, 10.09it/s]frame loading (JPEG):  59%|█████▉    | 112/189 [00:11<00:07, 10.10it/s]frame loading (JPEG):  60%|██████    | 114/189 [00:11<00:07, 10.09it/s]frame loading (JPEG):  61%|██████▏   | 116/189 [00:11<00:07, 10.09it/s]frame loading (JPEG):  62%|██████▏   | 118/189 [00:11<00:07, 10.08it/s]frame loading (JPEG):  63%|██████▎   | 120/189 [00:11<00:06, 10.08it/s]frame loading (JPEG):  65%|██████▍   | 122/189 [00:12<00:06, 10.08it/s]frame loading (JPEG):  66%|██████▌   | 124/189 [00:12<00:06, 10.08it/s]frame loading (JPEG):  67%|██████▋   | 126/189 [00:12<00:06, 10.09it/s]frame loading (JPEG):  68%|██████▊   | 128/189 [00:12<00:06, 10.14it/s]frame loading (JPEG):  69%|██████▉   | 130/189 [00:12<00:05, 10.14it/s]frame loading (JPEG):  70%|██████▉   | 132/189 [00:13<00:05, 10.13it/s]frame loading (JPEG):  71%|███████   | 134/189 [00:13<00:05, 10.13it/s]frame loading (JPEG):  72%|███████▏  | 136/189 [00:13<00:05, 10.15it/s]frame loading (JPEG):  73%|███████▎  | 138/189 [00:13<00:05, 10.15it/s]frame loading (JPEG):  74%|███████▍  | 140/189 [00:13<00:04, 10.16it/s]frame loading (JPEG):  75%|███████▌  | 142/189 [00:14<00:04, 10.13it/s]frame loading (JPEG):  76%|███████▌  | 144/189 [00:14<00:04, 10.12it/s]frame loading (JPEG):  77%|███████▋  | 146/189 [00:14<00:04, 10.10it/s]frame loading (JPEG):  78%|███████▊  | 148/189 [00:14<00:04, 10.09it/s]frame loading (JPEG):  79%|███████▉  | 150/189 [00:14<00:03, 10.02it/s]frame loading (JPEG):  80%|████████  | 152/189 [00:15<00:03,  9.98it/s]frame loading (JPEG):  81%|████████▏ | 154/189 [00:15<00:03, 10.01it/s]frame loading (JPEG):  83%|████████▎ | 156/189 [00:15<00:03, 10.07it/s]frame loading (JPEG):  84%|████████▎ | 158/189 [00:15<00:03, 10.10it/s]frame loading (JPEG):  85%|████████▍ | 160/189 [00:15<00:02, 10.14it/s]frame loading (JPEG):  86%|████████▌ | 162/189 [00:16<00:02, 10.17it/s]frame loading (JPEG):  87%|████████▋ | 164/189 [00:16<00:02, 10.20it/s]frame loading (JPEG):  88%|████████▊ | 166/189 [00:16<00:02, 10.23it/s]frame loading (JPEG):  89%|████████▉ | 168/189 [00:16<00:02, 10.23it/s]frame loading (JPEG):  90%|████████▉ | 170/189 [00:16<00:01, 10.26it/s]frame loading (JPEG):  91%|█████████ | 172/189 [00:17<00:01, 10.27it/s]frame loading (JPEG):  92%|█████████▏| 174/189 [00:17<00:01, 10.30it/s]frame loading (JPEG):  93%|█████████▎| 176/189 [00:17<00:01, 10.27it/s]frame loading (JPEG):  94%|█████████▍| 178/189 [00:17<00:01, 10.28it/s]frame loading (JPEG):  95%|█████████▌| 180/189 [00:17<00:00, 10.27it/s]frame loading (JPEG):  96%|█████████▋| 182/189 [00:18<00:00, 10.27it/s]frame loading (JPEG):  97%|█████████▋| 184/189 [00:18<00:00, 10.25it/s]frame loading (JPEG):  98%|█████████▊| 186/189 [00:18<00:00, 10.25it/s]frame loading (JPEG):  99%|█████████▉| 188/189 [00:18<00:00, 10.25it/s]frame loading (JPEG): 100%|██████████| 189/189 [00:18<00:00, 10.08it/s]
+
+INFO:sam2_masking:
+============================================================
+INFO:sam2_masking:============================================================
+PROMPT INITIALIZATION
+INFO:sam2_masking:PROMPT INITIALIZATION
+============================================================
+INFO:sam2_masking:============================================================
+
+INFO:sam2_masking:
+Attempting AUTOMATIC prompt initialization...
+INFO:sam2_masking:Attempting AUTOMATIC prompt initialization...
+(No user interaction required)
+INFO:sam2_masking:(No user interaction required)
+
+INFO:sam2_masking:
+Detecting initial subject using multi-strategy approach...
+INFO:sam2_masking:Detecting initial subject using multi-strategy approach...
+DEBUG:sam2_masking:  Running robust edge-based detector...
+DEBUG:sam2_masking:    RobustDetector: Processing 3024x4032 image
+DEBUG:sam2_masking:    Component 1 rejected: area_too_small (0.0% < 2.0%)
+DEBUG:sam2_masking:    Component 3 rejected: area_too_small (0.1% < 2.0%)
+DEBUG:sam2_masking:    Component 2: score=0.670 (center=0.25, area=1.00, solid=0.98, aspect=0.30)
+DEBUG:sam2_masking:    Evaluated 1 candidates:
+DEBUG:sam2_masking:      #1: label=2, score=0.670, area=4.0%, center_dist=0.46, aspect=1.31 [SELECTED]
+DEBUG:sam2_masking:  Running improved GrabCut...
+DEBUG:sam2_masking:  Running adaptive threshold...
+DEBUG:sam2_masking:  Running center prior detector...
+DEBUG:sam2_masking:  Strategy results:
+DEBUG:sam2_masking:    [✓] robust_edge: conf=0.67, bbox=(np.int32(1984), np.int32(2344), np.int32(2717), np.int32(3304)), area=4.0% - Detected subject with score=0.670
+DEBUG:sam2_masking:    [✗] grabcut_improved: conf=0.00, bbox=None, area=0.0% - Initial rectangle too large
+DEBUG:sam2_masking:    [✗] adaptive_morphology: conf=0.00, bbox=None, area=0.0% - No valid contours after filtering
+DEBUG:sam2_masking:    [✓] center_prior: conf=0.60, bbox=(30, 877, 2069, 4032), area=52.8% - Center prior detection successful, area=52.8%
+  Final selection:
+INFO:sam2_masking:  Final selection:
+    Strategy: robust_edge
+INFO:sam2_masking:    Strategy: robust_edge
+    Confidence: 0.670
+INFO:sam2_masking:    Confidence: 0.670
+    Bounding box: (1984, 2344) to (2717, 3304)
+INFO:sam2_masking:    Bounding box: (1984, 2344) to (2717, 3304)
+    Bbox size: 733x960 (24.2% x 23.8%)
+INFO:sam2_masking:    Bbox size: 733x960 (24.2% x 23.8%)
+    Area ratio: 5.8%
+INFO:sam2_masking:    Area ratio: 5.8%
+    Center distance: 0.462
+INFO:sam2_masking:    Center distance: 0.462
+    Prompts: 8 foreground, 10 background
+INFO:sam2_masking:    Prompts: 8 foreground, 10 background
+
+INFO:sam2_masking:
+============================================================
+INFO:sam2_masking:============================================================
+AUTOMATIC PROMPT INITIALIZATION SUCCESSFUL
+INFO:sam2_masking:AUTOMATIC PROMPT INITIALIZATION SUCCESSFUL
+============================================================
+INFO:sam2_masking:============================================================
+  Strategy used: robust_edge
+INFO:sam2_masking:  Strategy used: robust_edge
+  Confidence: 0.67
+INFO:sam2_masking:  Confidence: 0.67
+  Foreground points: 8
+INFO:sam2_masking:  Foreground points: 8
+  Background points: 10
+INFO:sam2_masking:  Background points: 10
+  Detected bbox: (np.int32(1984), np.int32(2344), np.int32(2717), np.int32(3304))
+INFO:sam2_masking:  Detected bbox: (np.int32(1984), np.int32(2344), np.int32(2717), np.int32(3304))
+============================================================
+INFO:sam2_masking:============================================================
+
+INFO:sam2_masking:
+Initializing SAM2 tracking...
+INFO:sam2_masking:Initializing SAM2 tracking...
+SAM2 tracking initialized successfully.
+INFO:sam2_masking:SAM2 tracking initialized successfully.
+
+INFO:sam2_masking:
+============================================================
+INFO:sam2_masking:============================================================
+PROCESSING 189 FRAMES
+INFO:sam2_masking:PROCESSING 189 FRAMES
+============================================================
+INFO:sam2_masking:============================================================
+Starting SAM2 propagation...
+INFO:sam2_masking:Starting SAM2 propagation...
+(No user interaction required)
+INFO:sam2_masking:(No user interaction required)
+
+INFO:sam2_masking:
+propagate in video:   0%|          | 0/189 [00:00<?, ?it/s]propagate in video:   0%|          | 0/189 [00:00<?, ?it/s]
+Processing failed: too many values to unpack (expected 2)
+ERROR:sam2_masking:Processing failed: too many values to unpack (expected 2)
+Traceback (most recent call last):
+  File "/home/hamza/3D_Torso_Project/preprocessing/scripts/masking.py", line 3215, in main
+    mask, _ = component_selector.select_best(
+  File "/home/hamza/3D_Torso_Project/preprocessing/scripts/masking.py", line 2587, in select_best
+    h, w = mask.shape
+ValueError: too many values to unpack (expected 2)
+
+ERROR:sam2_masking:Traceback (most recent call last):
+  File "/home/hamza/3D_Torso_Project/preprocessing/scripts/masking.py", line 3215, in main
+    mask, _ = component_selector.select_best(
+  File "/home/hamza/3D_Torso_Project/preprocessing/scripts/masking.py", line 2587, in select_best
+    h, w = mask.shape
+ValueError: too many values to unpack (expected 2)
+

@@ -1,0 +1,58 @@
+{
+    "schema_version": "1.1",
+    "run_id": "session_004_repeatability_full_room_target_20260811_095716",
+    "session": "session_004_repeatability",
+    "experiment_label": "full_room_target",
+    "sensor": {
+        "manufacturer": "SLAMTEC",
+        "model": "RP-LiDAR A1M8",
+        "serial_port": "/dev/ttyUSB0",
+        "baudrate": 115200,
+        "scan_mode": "normal",
+        "device_info": {
+            "model": 24,
+            "firmware": [
+                1,
+                29
+            ],
+            "hardware": 7,
+            "serialnumber": "8E9CFA89C7E19EC8BCE499F0054B5670"
+        },
+        "health": [
+            "Good",
+            0
+        ]
+    },
+    "acquisition": {
+        "warmup_revolutions": 3,
+        "requested_revolutions": 30,
+        "recorded_revolutions": 30,
+        "start_utc": "2026-08-11T04:57:16.317484+00:00",
+        "end_utc": "2026-08-11T04:57:22.022133+00:00",
+        "completed_successfully": true
+    },
+    "raw_data_policy": {
+        "zero_distance_preserved": true,
+        "quality_preserved": true,
+        "angle_preserved": true,
+        "polar_measurements_preserved": true,
+        "filtering_applied": false,
+        "xyz_conversion_applied": false,
+        "raw_file_should_not_be_modified": true
+    },
+    "summary": {
+        "total_raw_measurements": 7782,
+        "valid_measurements": 2467,
+        "zero_distance_measurements": 5315,
+        "valid_percentage": 31.70136211770753,
+        "min_angle_deg": 0.0,
+        "max_angle_deg": 359.9375,
+        "min_valid_distance_mm": 162.0,
+        "max_valid_distance_mm": 7855.75
+    },
+    "files": {
+        "raw_csv": "/home/hamza/3D_Torso_Project/lidar_project/data/raw/session_004_repeatability/scans/session_004_repeatability_full_room_target_20260811_095716_raw.csv",
+        "metadata_json": "/home/hamza/3D_Torso_Project/lidar_project/data/raw/session_004_repeatability/metadata/session_004_repeatability_full_room_target_20260811_095716_metadata.json"
+    },
+    "notes": "Raw acquisition. No filtering, interpolation, Cartesian conversion or 3D reconstruction applied."
+}

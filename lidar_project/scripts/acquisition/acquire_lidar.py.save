@@ -1,0 +1,806 @@
+#!/usr/bin/env python3
+
+"""
+RP-LiDAR A1M8 Raw Acquisition
+==============================
+
+Purpose
+-------
+Record immutable raw RP-LiDAR A1M8 measurements for the FYP:
+
+    RGB-LiDAR Based 3D Human Torso Reconstruction
+
+This script records raw polar LiDAR measurements exactly as supplied
+by rplidar-roboticia.
+
+IMPORTANT
+---------
+This is an ACQUISITION script only.
+
+It does NOT:
+    - remove zero-distance measurements
+    - filter ranges
+    - reject low-quality measurements
+    - convert data to XYZ
+    - perform median filtering
+    - reconstruct 3D geometry
+    - modify existing raw files
+
+Raw data remains immutable.
+
+Output
+------
+CSV:
+    timestamp_unix_ns
+    elapsed_s
+    scan_index
+    new_scan
+    quality
+    angle_deg
+    distance_mm
+
+Metadata JSON:
+    acquisition settings
+    LiDAR device information
+    sensor health
+    timing information
+    summary statistics
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from rplidar import RPLidar
+
+
+# --------------------------------DEFAULT_SESSION = "session_001"
+DEFAULT_LABEL = "static"-------------------------------------
+# DEFAULT CONFIGURATION
+# ---------------------------------------------------------------------
+
+DEFAULT_PORT = "/dev/ttyUSB0"
+DEFAULT_BAUDRATE = 115200
+
+DEFAULT_WARMUP_SCANS = 3
+DEFAULT_RECORD_SCANS = 30
+DEFAULT_TIMEOUT = 3
+
+PROJECT_ROOT = Path.home() / "3D_Torso_Project" / "lidar_project"
+
+DEFAULT_SESSION_DIR = (
+    PROJECT_ROOT
+    / "data"
+    / "raw"
+    / "session_001"
+)
+
+SCAN_DIR = DEFAULT_SESSION_DIR / "scans"
+METADATA_DIR = DEFAULT_SESSION_DIR / "metadata"
+
+
+# ---------------------------------------------------------------------
+# HELPER FUNCTIONS
+# ---------------------------------------------------------------------
+
+def utc_now_iso() -> str:
+    """Return current UTC time in ISO-8601 format."""
+    return datetime.now(timezone.utc).isoformat()
+
+
+def generate_run_id() -> str:
+    """
+    Generate a unique acquisition identifier.
+
+    Example:
+        session_001_static_20260810_103500
+    """
+    return datetime.now().strftime(
+        "session_001_static_%Y%m%d_%H%M%S"
+    )
+
+
+def safe_json_value(value):
+    """
+    Convert tuples and other simple structures into JSON-safe objects.
+    """
+    if isinstance(value, tuple):
+        return list(value)
+
+    if isinstance(value, dict):
+        return {
+            str(k): safe_json_value(v)
+            for k, v in value.items()
+        }
+
+    if isinstance(value, list):
+        return [
+            safe_json_value(v)
+            for v in value
+        ]
+
+    return value
+
+
+def parse_arguments():
+
+    parser = argparse.ArgumentParser(
+        description=(
+            "Record immutable raw measurements from "
+            "RP-LiDAR A1M8."
+        )
+    )
+
+    parser.add_argument(
+        "--port",
+        default=DEFAULT_PORT,
+        help=(
+            f"Serial device "
+            f"(default: {DEFAULT_PORT})"
+        ),
+    )
+
+    parser.add_argument(
+        "--baudrate",
+        type=int,
+        default=DEFAULT_BAUDRATE,
+        help=(
+            f"Serial baud rate "
+            f"(default: {DEFAULT_BAUDRATE})"
+        ),
+    )
+
+    parser.add_argument(
+        "--warmup-scans",
+        type=int,
+        default=DEFAULT_WARMUP_SCANS,
+        help=(
+            "Number of complete revolutions discarded "
+            "before recording."
+        ),
+    )
+
+    parser.add_argument(
+        "--record-scans",
+        type=int,
+        default=DEFAULT_RECORD_SCANS,
+        help=(
+            "Number of complete revolutions to record."
+        ),
+    )
+
+    return parser.parse_args()
+
+
+# ---------------------------------------------------------------------
+# MAIN ACQUISITION
+# ---------------------------------------------------------------------
+
+def main():
+
+    args = parse_arguments()
+
+    if args.warmup_scans < 0:
+        raise ValueError(
+            "--warmup-scans cannot be negative."
+        )
+
+    if args.record_scans <= 0:
+        raise ValueError(
+            "--record-scans must be greater than zero."
+        )
+
+    SCAN_DIR.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    METADATA_DIR.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    run_id = generate_run_id()
+
+    csv_path = SCAN_DIR / f"{run_id}_raw.csv"
+
+    metadata_path = (
+        METADATA_DIR
+        / f"{run_id}_metadata.json"
+    )
+
+    # Raw data must never be overwritten.
+    if csv_path.exists():
+        raise FileExistsError(
+            f"Raw file already exists:\n{csv_path}"
+        )
+
+    if metadata_path.exists():
+        raise FileExistsError(
+            f"Metadata file already exists:\n"
+            f"{metadata_path}"
+        )
+
+    lidar = None
+    csv_file = None
+
+    acquisition_start_wall = None
+    acquisition_start_perf = None
+
+    device_info = None
+    health = None
+
+    recorded_measurements = 0
+    valid_measurements = 0
+    zero_measurements = 0
+
+    recorded_scan_indices = set()
+
+    min_valid_distance = None
+    max_valid_distance = None
+
+    min_angle = None
+    max_angle = None
+
+    completed_successfully = False
+
+    print("=" * 72)
+    print("RP-LIDAR A1M8 RAW ACQUISITION")
+    print("=" * 72)
+
+    print(f"Run ID          : {run_id}")
+    print(f"Serial port     : {args.port}")
+    print(f"Baud rate       : {args.baudrate}")
+    print(f"Warm-up scans   : {args.warmup_scans}")
+    print(f"Recorded scans  : {args.record_scans}")
+
+    print(f"\nRaw CSV:")
+    print(f"  {csv_path}")
+
+    print(f"\nMetadata:")
+    print(f"  {metadata_path}")
+
+    try:
+
+        # -------------------------------------------------------------
+        # CONNECT
+        # -------------------------------------------------------------
+
+        print("\n[1/5] Connecting to LiDAR...")
+
+        lidar = RPLidar(
+            args.port,
+            baudrate=args.baudrate,
+            timeout=DEFAULT_TIMEOUT,
+        )
+
+        print("Connection established.")
+
+        # -------------------------------------------------------------
+        # SENSOR INFORMATION
+        # -------------------------------------------------------------
+
+        print("\n[2/5] Reading device information...")
+
+        device_info = lidar.get_info()
+
+        for key, value in device_info.items():
+            print(f"  {key}: {value}")
+
+        # -------------------------------------------------------------
+        # HEALTH
+        # -------------------------------------------------------------
+
+        print("\n[3/5] Checking health...")
+
+        health = lidar.get_health()
+
+        print(f"  Health: {health}")
+
+        if health[0] == "Error":
+            raise RuntimeError(
+                f"LiDAR reported hardware error: "
+                f"{health}"
+            )
+
+        # -------------------------------------------------------------
+        # OPEN RAW FILE
+        # -------------------------------------------------------------
+
+        print("\n[4/5] Preparing raw acquisition...")
+
+        csv_file = csv_path.open(
+            mode="x",
+            newline="",
+            encoding="utf-8",
+        )
+
+        writer = csv.writer(csv_file)
+
+        writer.writerow(
+            [
+                "timestamp_unix_ns",
+                "elapsed_s",
+                "scan_index",
+                "new_scan",
+                "quality",
+                "angle_deg",
+                "distance_mm",
+            ]
+        )
+
+        csv_file.flush()
+
+        # -------------------------------------------------------------
+        # START ACQUISITION
+        # -------------------------------------------------------------
+
+        print("\n[5/5] Starting acquisition...")
+        print()
+        print(
+            "Do not move the LiDAR or surrounding "
+            "test scene during this acquisition."
+        )
+        print()
+
+        acquisition_start_wall = utc_now_iso()
+        acquisition_start_perf = time.perf_counter()
+
+        iterator = lidar.iter_measures(
+            scan_type="normal",
+            max_buf_meas=3000,
+        )
+
+        revolution_index = 0
+
+        target_last_revolution = (
+            args.warmup_scans
+            + args.record_scans
+        )
+
+        first_scan_detected = False
+
+        for (
+            new_scan,
+            quality,
+            angle,
+            distance
+        ) in iterator:
+
+            # ---------------------------------------------------------
+            # REVOLUTION BOUNDARY
+            # ---------------------------------------------------------
+
+            if new_scan:
+
+                revolution_index += 1
+                first_scan_detected = True
+
+                if revolution_index <= args.warmup_scans:
+
+                    print(
+                        f"Warm-up revolution "
+                        f"{revolution_index}/"
+                        f"{args.warmup_scans}"
+                    )
+
+                elif revolution_index <= target_last_revolution:
+
+                    saved_index = (
+                        revolution_index
+                        - args.warmup_scans
+                    )
+
+                    print(
+                        f"Recording revolution "
+                        f"{saved_index}/"
+                        f"{args.record_scans}"
+                    )
+
+                else:
+
+                    # This measurement belongs to the next
+                    # revolution, which is outside the requested
+                    # acquisition. Stop before writing it.
+                    break
+
+            # Ignore measurements before the first detected
+            # revolution boundary.
+            if not first_scan_detected:
+                continue
+
+            # Ignore warm-up revolutions completely.
+            if revolution_index <= args.warmup_scans:
+                continue
+
+            # Safety condition.
+            if revolution_index > target_last_revolution:
+                break
+
+            scan_index = (
+                revolution_index
+                - args.warmup_scans
+            )
+
+            timestamp_ns = time.time_ns()
+
+            elapsed_s = (
+                time.perf_counter()
+                - acquisition_start_perf
+            )
+
+            # ---------------------------------------------------------
+            # WRITE RAW MEASUREMENT
+            # ---------------------------------------------------------
+
+            writer.writerow(
+                [
+                    timestamp_ns,
+                    f"{elapsed_s:.9f}",
+                    scan_index,
+                    int(bool(new_scan)),
+                    int(quality),
+                    f"{float(angle):.6f}",
+                    f"{float(distance):.3f}",
+                ]
+            )
+
+            recorded_measurements += 1
+            recorded_scan_indices.add(scan_index)
+
+            angle_value = float(angle)
+            distance_value = float(distance)
+
+            if min_angle is None:
+                min_angle = angle_value
+                max_angle = angle_value
+            else:
+                min_angle = min(
+                    min_angle,
+                    angle_value
+                )
+                max_angle = max(
+                    max_angle,
+                    angle_value
+                )
+
+            if distance_value > 0:
+
+                valid_measurements += 1
+
+                if min_valid_distance is None:
+                    min_valid_distance = (
+                        distance_value
+                    )
+                    max_valid_distance = (
+                        distance_value
+                    )
+                else:
+                    min_valid_distance = min(
+                        min_valid_distance,
+                        distance_value,
+                    )
+
+                    max_valid_distance = max(
+                        max_valid_distance,
+                        distance_value,
+                    )
+
+            else:
+                zero_measurements += 1
+
+        csv_file.flush()
+
+        completed_successfully = (
+            len(recorded_scan_indices)
+            == args.record_scans
+        )
+
+        print()
+        print("=" * 72)
+        print("ACQUISITION SUMMARY")
+        print("=" * 72)
+
+        print(
+            f"Recorded revolutions   : "
+            f"{len(recorded_scan_indices)}"
+        )
+
+        print(
+            f"Total raw measurements : "
+            f"{recorded_measurements}"
+        )
+
+        print(
+            f"Valid measurements     : "
+            f"{valid_measurements}"
+        )
+
+        print(
+            f"Zero-distance measures : "
+            f"{zero_measurements}"
+        )
+
+        if recorded_measurements > 0:
+
+            valid_percentage = (
+                100.0
+                * valid_measurements
+                / recorded_measurements
+            )
+
+            print(
+                f"Valid return percentage: "
+                f"{valid_percentage:.2f}%"
+            )
+
+        if min_angle is not None:
+
+            print(
+                f"Observed angle range   : "
+                f"{min_angle:.2f}° -> "
+                f"{max_angle:.2f}°"
+            )
+
+        if min_valid_distance is not None:
+
+            print(
+                f"Valid distance range   : "
+                f"{min_valid_distance:.1f} -> "
+                f"{max_valid_distance:.1f} mm"
+            )
+
+        if completed_successfully:
+            print(
+                "\nRESULT: RAW ACQUISITION PASSED"
+            )
+        else:
+            print(
+                "\nRESULT: ACQUISITION INCOMPLETE"
+            )
+
+    except KeyboardInterrupt:
+
+        print(
+            "\n\nAcquisition interrupted by user."
+        )
+
+    except Exception as exc:
+
+        print()
+        print("=" * 72)
+        print("ACQUISITION FAILED")
+        print("=" * 72)
+
+        print(
+            f"Exception type: "
+            f"{type(exc).__name__}"
+        )
+
+        print(
+            f"Exception     : {exc}"
+        )
+
+    finally:
+
+        # -------------------------------------------------------------
+        # CLOSE CSV
+        # -------------------------------------------------------------
+
+        if csv_file is not None:
+
+            try:
+                csv_file.flush()
+                csv_file.close()
+            except Exception:
+                pass
+
+        # -------------------------------------------------------------
+        # SAFE LIDAR SHUTDOWN
+        # -------------------------------------------------------------
+
+        if lidar is not None:
+
+            print(
+                "\nShutting down LiDAR safely..."
+            )
+
+            try:
+                lidar.stop()
+                print("  Scan stopped.")
+            except Exception as exc:
+                print(
+                    f"  stop() warning: {exc}"
+                )
+
+            try:
+                lidar.stop_motor()
+                print("  Motor stopped.")
+            except Exception as exc:
+                print(
+                    f"  stop_motor() warning: "
+                    f"{exc}"
+                )
+
+            try:
+                lidar.disconnect()
+                print(
+                    "  Serial connection closed."
+                )
+            except Exception as exc:
+                print(
+                    f"  disconnect() warning: "
+                    f"{exc}"
+                )
+
+        # -------------------------------------------------------------
+        # WRITE METADATA
+        # -------------------------------------------------------------
+
+        acquisition_end_wall = utc_now_iso()
+
+        valid_percentage = (
+            (
+                100.0
+                * valid_measurements
+                / recorded_measurements
+            )
+            if recorded_measurements > 0
+            else 0.0
+        )
+
+        metadata = {
+
+            "schema_version": "1.0",
+
+            "run_id": run_id,
+
+            "experiment_type": (
+                "static_raw_baseline"
+            ),
+
+            "sensor": {
+                "manufacturer": "SLAMTEC",
+                "model": "RP-LiDAR A1M8",
+                "serial_port": args.port,
+                "baudrate": args.baudrate,
+                "scan_mode": "normal",
+                "device_info": (
+                    safe_json_value(
+                        device_info
+                    )
+                    if device_info
+                    else None
+                ),
+                "health": (
+                    safe_json_value(health)
+                    if health
+                    else None
+                ),
+            },
+
+            "acquisition": {
+                "warmup_revolutions": (
+                    args.warmup_scans
+                ),
+                "requested_revolutions": (
+                    args.record_scans
+                ),
+                "recorded_revolutions": (
+                    len(
+                        recorded_scan_indices
+                    )
+                ),
+                "start_utc": (
+                    acquisition_start_wall
+                ),
+                "end_utc": (
+                    acquisition_end_wall
+                ),
+                "completed_successfully": (
+                    completed_successfully
+                ),
+            },
+
+            "raw_data_policy": {
+                "zero_distance_preserved": True,
+                "quality_preserved": True,
+                "polar_measurements_preserved": True,
+                "filtering_applied": False,
+                "xyz_conversion_applied": False,
+                "raw_file_should_not_be_modified": True,
+            },
+
+            "summary": {
+                "total_raw_measurements": (
+                    recorded_measurements
+                ),
+                "valid_measurements": (
+                    valid_measurements
+                ),
+                "zero_distance_measurements": (
+                    zero_measurements
+                ),
+                "valid_percentage": (
+                    valid_percentage
+                ),
+                "min_angle_deg": (
+                    min_angle
+                ),
+                "max_angle_deg": (
+                    max_angle
+                ),
+                "min_valid_distance_mm": (
+                    min_valid_distance
+                ),
+                "max_valid_distance_mm": (
+                    max_valid_distance
+                ),
+            },
+
+            "files": {
+                "raw_csv": str(csv_path),
+                "metadata_json": (
+                    str(metadata_path)
+                ),
+            },
+
+            "notes": (
+                "Initial static baseline acquisition. "
+                "No filtering or Cartesian conversion "
+                "has been applied."
+            ),
+        }
+
+        # Metadata is also written once only.
+        try:
+
+            with metadata_path.open(
+                mode="x",
+                encoding="utf-8"
+            ) as handle:
+
+                json.dump(
+                    metadata,
+                    handle,
+                    indent=4,
+                )
+
+            print(
+                f"\nMetadata saved:\n"
+                f"  {metadata_path}"
+            )
+
+        except FileExistsError:
+
+            print(
+                "\nWARNING: Metadata file already "
+                "exists and was NOT overwritten."
+            )
+
+        except Exception as exc:
+
+            print(
+                f"\nWARNING: Could not write "
+                f"metadata: {exc}"
+            )
+
+        print(
+            f"\nRaw data file:\n"
+            f"  {csv_path}"
+        )
+
+        print("\nAcquisition finished.")
+
+    if not completed_successfully:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

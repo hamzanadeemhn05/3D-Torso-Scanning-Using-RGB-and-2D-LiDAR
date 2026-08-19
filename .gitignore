@@ -1,0 +1,9 @@
+lidar/
+sam2_env/
+torso/
+torso_neural/
+yolo_detection.jpg
+sam2/
+models/
+forppt/
+3dgs_dataset/

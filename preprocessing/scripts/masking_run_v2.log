@@ -1,0 +1,1703 @@
+======================================================================
+SAM2 Human Body Masking Pipeline v7.3.0
+======================================================================
+
+RUNTIME CONFIGURATION:
+----------------------------------------
+  input_image_dir: /home/hamza/3D_Torso_Project/3dgs_dataset/raw_images
+  output_dir: /home/hamza/3D_Torso_Project/3dgs_dataset
+  sam2_repo_path: /home/hamza/3D_Torso_Project/sam2
+  sam2_checkpoint: None
+  sam2_config_name: None
+  device: cuda
+  offload_to_cpu: False
+  gpu_memory_threshold: 0.85
+  max_keyframe_interval: 40
+  min_keyframe_interval: 10
+  save_rgba: False
+  save_npz: False
+  enable_visualization: True
+  temporal_window_size: 5
+  ema_alpha: 0.3
+  enable_feature_preservation: True
+  min_sift_features: 50
+  target_feature_retention: 0.7
+  enable_edge_refinement: True
+  enable_confidence_morphology: True
+  enable_pose_validation: True
+  upper_body_only: True
+  torso_weight: 1.5
+  enable_auto_recovery: True
+  max_recovery_attempts: 3
+  enable_camera_motion: False
+  enable_motion_compensation: True
+  enable_optical_flow: False
+  enable_flow_guided_selection: True
+  enable_quality_estimation: False
+  lidar_dir: None
+  lidar_calibration_file: None
+  enable_lidar_validation: True
+  num_optimization_passes: 1
+  enable_auto_tuning: False
+  prompt_mode: auto
+  display_max_width: 1280
+  display_max_height: 900
+----------------------------------------
+SYSTEM INFORMATION:
+----------------------------------------
+  Python: 3.10.20
+  NumPy: 2.2.6
+  OpenCV: 4.13.0
+  PyTorch: 2.5.1+cu121
+  CUDA available: True
+  CUDA device: NVIDIA RTX A4000
+  psutil available: False
+----------------------------------------
+
+Loading images...
+Found 189 valid images
+
+Initializing processing components...
+
+Loading SAM2...
+Loading SAM2: sam2.1_hiera_large.pt
+DEBUG:sam2_masking:SAM2 API: Found add points method 'add_new_points_or_box'
+DEBUG:sam2_masking:SAM2 API: Found propagate method 'propagate_in_video'
+SAM2 API version detected: 2.0
+INFO:sam2_masking:SAM2 API version detected: 2.0
+SAM2 loaded successfully
+INFO:sam2_masking:SAM2 loaded successfully
+SAM2 loaded in 1.49s
+INFO:sam2_masking:SAM2 loaded in 1.49s
+frame loading (JPEG):   0%|          | 0/189 [00:00<?, ?it/s]frame loading (JPEG):   1%|          | 1/189 [00:00<00:19,  9.62it/s]frame loading (JPEG):   1%|          | 2/189 [00:00<00:19,  9.72it/s]frame loading (JPEG):   2%|▏         | 3/189 [00:00<00:19,  9.77it/s]frame loading (JPEG):   2%|▏         | 4/189 [00:00<00:18,  9.83it/s]frame loading (JPEG):   3%|▎         | 5/189 [00:00<00:18,  9.83it/s]frame loading (JPEG):   3%|▎         | 6/189 [00:00<00:18,  9.81it/s]frame loading (JPEG):   4%|▎         | 7/189 [00:00<00:18,  9.83it/s]frame loading (JPEG):   4%|▍         | 8/189 [00:00<00:18,  9.81it/s]frame loading (JPEG):   5%|▍         | 9/189 [00:00<00:18,  9.81it/s]frame loading (JPEG):   5%|▌         | 10/189 [00:01<00:18,  9.83it/s]frame loading (JPEG):   6%|▌         | 11/189 [00:01<00:18,  9.82it/s]frame loading (JPEG):   6%|▋         | 12/189 [00:01<00:17,  9.84it/s]frame loading (JPEG):   7%|▋         | 13/189 [00:01<00:17,  9.85it/s]frame loading (JPEG):   7%|▋         | 14/189 [00:01<00:17,  9.83it/s]frame loading (JPEG):   8%|▊         | 15/189 [00:01<00:17,  9.80it/s]frame loading (JPEG):   8%|▊         | 16/189 [00:01<00:17,  9.78it/s]frame loading (JPEG):   9%|▉         | 17/189 [00:01<00:17,  9.79it/s]frame loading (JPEG):  10%|▉         | 18/189 [00:01<00:17,  9.79it/s]frame loading (JPEG):  10%|█         | 19/189 [00:01<00:17,  9.79it/s]frame loading (JPEG):  11%|█         | 20/189 [00:02<00:17,  9.78it/s]frame loading (JPEG):  11%|█         | 21/189 [00:02<00:17,  9.79it/s]frame loading (JPEG):  12%|█▏        | 22/189 [00:02<00:17,  9.78it/s]frame loading (JPEG):  12%|█▏        | 23/189 [00:02<00:17,  9.75it/s]frame loading (JPEG):  13%|█▎        | 24/189 [00:02<00:16,  9.74it/s]frame loading (JPEG):  13%|█▎        | 25/189 [00:02<00:16,  9.74it/s]frame loading (JPEG):  14%|█▍        | 26/189 [00:02<00:16,  9.73it/s]frame loading (JPEG):  14%|█▍        | 27/189 [00:02<00:16,  9.72it/s]frame loading (JPEG):  15%|█▍        | 28/189 [00:02<00:16,  9.69it/s]frame loading (JPEG):  15%|█▌        | 29/189 [00:02<00:16,  9.68it/s]frame loading (JPEG):  16%|█▌        | 30/189 [00:03<00:16,  9.69it/s]frame loading (JPEG):  16%|█▋        | 31/189 [00:03<00:16,  9.69it/s]frame loading (JPEG):  17%|█▋        | 32/189 [00:03<00:16,  9.66it/s]frame loading (JPEG):  17%|█▋        | 33/189 [00:03<00:16,  9.66it/s]frame loading (JPEG):  18%|█▊        | 34/189 [00:03<00:16,  9.66it/s]frame loading (JPEG):  19%|█▊        | 35/189 [00:03<00:16,  9.62it/s]frame loading (JPEG):  19%|█▉        | 36/189 [00:03<00:15,  9.63it/s]frame loading (JPEG):  20%|█▉        | 37/189 [00:03<00:15,  9.61it/s]frame loading (JPEG):  20%|██        | 38/189 [00:03<00:15,  9.57it/s]frame loading (JPEG):  21%|██        | 39/189 [00:04<00:15,  9.59it/s]frame loading (JPEG):  21%|██        | 40/189 [00:04<00:15,  9.58it/s]frame loading (JPEG):  22%|██▏       | 41/189 [00:04<00:15,  9.62it/s]frame loading (JPEG):  22%|██▏       | 42/189 [00:04<00:15,  9.61it/s]frame loading (JPEG):  23%|██▎       | 43/189 [00:04<00:15,  9.63it/s]frame loading (JPEG):  23%|██▎       | 44/189 [00:04<00:15,  9.63it/s]frame loading (JPEG):  24%|██▍       | 45/189 [00:04<00:15,  9.58it/s]frame loading (JPEG):  24%|██▍       | 46/189 [00:04<00:14,  9.56it/s]frame loading (JPEG):  25%|██▍       | 47/189 [00:04<00:14,  9.53it/s]frame loading (JPEG):  25%|██▌       | 48/189 [00:04<00:14,  9.55it/s]frame loading (JPEG):  26%|██▌       | 49/189 [00:05<00:14,  9.56it/s]frame loading (JPEG):  26%|██▋       | 50/189 [00:05<00:14,  9.62it/s]frame loading (JPEG):  27%|██▋       | 51/189 [00:05<00:14,  9.65it/s]frame loading (JPEG):  28%|██▊       | 52/189 [00:05<00:14,  9.63it/s]frame loading (JPEG):  28%|██▊       | 53/189 [00:05<00:14,  9.64it/s]frame loading (JPEG):  29%|██▊       | 54/189 [00:05<00:14,  9.63it/s]frame loading (JPEG):  29%|██▉       | 55/189 [00:05<00:13,  9.64it/s]frame loading (JPEG):  30%|██▉       | 56/189 [00:05<00:13,  9.66it/s]frame loading (JPEG):  30%|███       | 57/189 [00:05<00:13,  9.67it/s]frame loading (JPEG):  31%|███       | 58/189 [00:05<00:13,  9.68it/s]frame loading (JPEG):  31%|███       | 59/189 [00:06<00:13,  9.69it/s]frame loading (JPEG):  32%|███▏      | 60/189 [00:06<00:13,  9.68it/s]frame loading (JPEG):  32%|███▏      | 61/189 [00:06<00:13,  9.70it/s]frame loading (JPEG):  33%|███▎      | 62/189 [00:06<00:13,  9.73it/s]frame loading (JPEG):  33%|███▎      | 63/189 [00:06<00:12,  9.74it/s]frame loading (JPEG):  34%|███▍      | 64/189 [00:06<00:12,  9.73it/s]frame loading (JPEG):  34%|███▍      | 65/189 [00:06<00:12,  9.74it/s]frame loading (JPEG):  35%|███▍      | 66/189 [00:06<00:12,  9.76it/s]frame loading (JPEG):  35%|███▌      | 67/189 [00:06<00:12,  9.78it/s]frame loading (JPEG):  36%|███▌      | 68/189 [00:07<00:12,  9.77it/s]frame loading (JPEG):  37%|███▋      | 69/189 [00:07<00:12,  9.82it/s]frame loading (JPEG):  37%|███▋      | 70/189 [00:07<00:12,  9.82it/s]frame loading (JPEG):  38%|███▊      | 71/189 [00:07<00:11,  9.84it/s]frame loading (JPEG):  38%|███▊      | 72/189 [00:07<00:11,  9.84it/s]frame loading (JPEG):  39%|███▊      | 73/189 [00:07<00:11,  9.83it/s]frame loading (JPEG):  39%|███▉      | 74/189 [00:07<00:11,  9.83it/s]frame loading (JPEG):  40%|███▉      | 75/189 [00:07<00:11,  9.85it/s]frame loading (JPEG):  40%|████      | 76/189 [00:07<00:11,  9.86it/s]frame loading (JPEG):  41%|████      | 77/189 [00:07<00:11,  9.85it/s]frame loading (JPEG):  41%|████▏     | 78/189 [00:08<00:11,  9.84it/s]frame loading (JPEG):  42%|████▏     | 79/189 [00:08<00:11,  9.86it/s]frame loading (JPEG):  42%|████▏     | 80/189 [00:08<00:11,  9.84it/s]frame loading (JPEG):  43%|████▎     | 81/189 [00:08<00:10,  9.86it/s]frame loading (JPEG):  43%|████▎     | 82/189 [00:08<00:10,  9.88it/s]frame loading (JPEG):  44%|████▍     | 83/189 [00:08<00:10,  9.87it/s]frame loading (JPEG):  44%|████▍     | 84/189 [00:08<00:10,  9.88it/s]frame loading (JPEG):  45%|████▍     | 85/189 [00:08<00:10,  9.90it/s]frame loading (JPEG):  46%|████▌     | 86/189 [00:08<00:10,  9.65it/s]frame loading (JPEG):  46%|████▌     | 87/189 [00:08<00:10,  9.55it/s]frame loading (JPEG):  47%|████▋     | 88/189 [00:09<00:10,  9.67it/s]frame loading (JPEG):  47%|████▋     | 89/189 [00:09<00:10,  9.74it/s]frame loading (JPEG):  48%|████▊     | 90/189 [00:09<00:10,  9.82it/s]frame loading (JPEG):  48%|████▊     | 91/189 [00:09<00:09,  9.86it/s]frame loading (JPEG):  49%|████▊     | 92/189 [00:09<00:09,  9.86it/s]frame loading (JPEG):  49%|████▉     | 93/189 [00:09<00:09,  9.88it/s]frame loading (JPEG):  50%|████▉     | 94/189 [00:09<00:09,  9.88it/s]frame loading (JPEG):  50%|█████     | 95/189 [00:09<00:09,  9.91it/s]frame loading (JPEG):  51%|█████     | 96/189 [00:09<00:09,  9.93it/s]frame loading (JPEG):  51%|█████▏    | 97/189 [00:09<00:09,  9.92it/s]frame loading (JPEG):  52%|█████▏    | 98/189 [00:10<00:09,  9.91it/s]frame loading (JPEG):  52%|█████▏    | 99/189 [00:10<00:09,  9.90it/s]frame loading (JPEG):  53%|█████▎    | 100/189 [00:10<00:09,  9.88it/s]frame loading (JPEG):  53%|█████▎    | 101/189 [00:10<00:08,  9.87it/s]frame loading (JPEG):  54%|█████▍    | 102/189 [00:10<00:08,  9.86it/s]frame loading (JPEG):  54%|█████▍    | 103/189 [00:10<00:08,  9.83it/s]frame loading (JPEG):  55%|█████▌    | 104/189 [00:10<00:08,  9.83it/s]frame loading (JPEG):  56%|█████▌    | 105/189 [00:10<00:08,  9.82it/s]frame loading (JPEG):  56%|█████▌    | 106/189 [00:10<00:08,  9.81it/s]frame loading (JPEG):  57%|█████▋    | 107/189 [00:10<00:08,  9.81it/s]frame loading (JPEG):  57%|█████▋    | 108/189 [00:11<00:08,  9.79it/s]frame loading (JPEG):  58%|█████▊    | 109/189 [00:11<00:08,  9.80it/s]frame loading (JPEG):  58%|█████▊    | 110/189 [00:11<00:08,  9.80it/s]frame loading (JPEG):  59%|█████▊    | 111/189 [00:11<00:07,  9.77it/s]frame loading (JPEG):  59%|█████▉    | 112/189 [00:11<00:07,  9.76it/s]frame loading (JPEG):  60%|█████▉    | 113/189 [00:11<00:07,  9.73it/s]frame loading (JPEG):  60%|██████    | 114/189 [00:11<00:07,  9.74it/s]frame loading (JPEG):  61%|██████    | 115/189 [00:11<00:07,  9.72it/s]frame loading (JPEG):  61%|██████▏   | 116/189 [00:11<00:07,  9.71it/s]frame loading (JPEG):  62%|██████▏   | 117/189 [00:11<00:07,  9.72it/s]frame loading (JPEG):  62%|██████▏   | 118/189 [00:12<00:07,  9.71it/s]frame loading (JPEG):  63%|██████▎   | 119/189 [00:12<00:07,  9.71it/s]frame loading (JPEG):  63%|██████▎   | 120/189 [00:12<00:07,  9.74it/s]frame loading (JPEG):  64%|██████▍   | 121/189 [00:12<00:06,  9.76it/s]frame loading (JPEG):  65%|██████▍   | 122/189 [00:12<00:06,  9.75it/s]frame loading (JPEG):  65%|██████▌   | 123/189 [00:12<00:06,  9.74it/s]frame loading (JPEG):  66%|██████▌   | 124/189 [00:12<00:06,  9.74it/s]frame loading (JPEG):  66%|██████▌   | 125/189 [00:12<00:06,  9.16it/s]frame loading (JPEG):  67%|██████▋   | 126/189 [00:12<00:06,  9.35it/s]frame loading (JPEG):  67%|██████▋   | 127/189 [00:13<00:06,  9.50it/s]frame loading (JPEG):  68%|██████▊   | 128/189 [00:13<00:06,  9.59it/s]frame loading (JPEG):  68%|██████▊   | 129/189 [00:13<00:06,  9.67it/s]frame loading (JPEG):  69%|██████▉   | 130/189 [00:13<00:06,  9.73it/s]frame loading (JPEG):  69%|██████▉   | 131/189 [00:13<00:05,  9.74it/s]frame loading (JPEG):  70%|██████▉   | 132/189 [00:13<00:05,  9.77it/s]frame loading (JPEG):  70%|███████   | 133/189 [00:13<00:05,  9.76it/s]frame loading (JPEG):  71%|███████   | 134/189 [00:13<00:05,  9.78it/s]frame loading (JPEG):  71%|███████▏  | 135/189 [00:13<00:05,  9.80it/s]frame loading (JPEG):  72%|███████▏  | 136/189 [00:13<00:05,  9.80it/s]frame loading (JPEG):  72%|███████▏  | 137/189 [00:14<00:05,  9.79it/s]frame loading (JPEG):  73%|███████▎  | 138/189 [00:14<00:05,  9.80it/s]frame loading (JPEG):  74%|███████▎  | 139/189 [00:14<00:05,  9.81it/s]frame loading (JPEG):  74%|███████▍  | 140/189 [00:14<00:05,  9.78it/s]frame loading (JPEG):  75%|███████▍  | 141/189 [00:14<00:04,  9.77it/s]frame loading (JPEG):  75%|███████▌  | 142/189 [00:14<00:04,  9.77it/s]frame loading (JPEG):  76%|███████▌  | 143/189 [00:14<00:04,  9.76it/s]frame loading (JPEG):  76%|███████▌  | 144/189 [00:14<00:04,  9.74it/s]frame loading (JPEG):  77%|███████▋  | 145/189 [00:14<00:04,  9.74it/s]frame loading (JPEG):  77%|███████▋  | 146/189 [00:14<00:04,  9.74it/s]frame loading (JPEG):  78%|███████▊  | 147/189 [00:15<00:04,  9.73it/s]frame loading (JPEG):  78%|███████▊  | 148/189 [00:15<00:04,  9.74it/s]frame loading (JPEG):  79%|███████▉  | 149/189 [00:15<00:04,  9.74it/s]frame loading (JPEG):  79%|███████▉  | 150/189 [00:15<00:04,  9.72it/s]frame loading (JPEG):  80%|███████▉  | 151/189 [00:15<00:03,  9.73it/s]frame loading (JPEG):  80%|████████  | 152/189 [00:15<00:03,  9.72it/s]frame loading (JPEG):  81%|████████  | 153/189 [00:15<00:03,  9.70it/s]frame loading (JPEG):  81%|████████▏ | 154/189 [00:15<00:03,  9.67it/s]frame loading (JPEG):  82%|████████▏ | 155/189 [00:15<00:03,  9.70it/s]frame loading (JPEG):  83%|████████▎ | 156/189 [00:16<00:03,  9.72it/s]frame loading (JPEG):  83%|████████▎ | 157/189 [00:16<00:03,  9.73it/s]frame loading (JPEG):  84%|████████▎ | 158/189 [00:16<00:03,  9.76it/s]frame loading (JPEG):  84%|████████▍ | 159/189 [00:16<00:03,  9.75it/s]frame loading (JPEG):  85%|████████▍ | 160/189 [00:16<00:02,  9.75it/s]frame loading (JPEG):  85%|████████▌ | 161/189 [00:16<00:02,  9.76it/s]frame loading (JPEG):  86%|████████▌ | 162/189 [00:16<00:02,  9.73it/s]frame loading (JPEG):  86%|████████▌ | 163/189 [00:16<00:02,  9.71it/s]frame loading (JPEG):  87%|████████▋ | 164/189 [00:16<00:02,  9.72it/s]frame loading (JPEG):  87%|████████▋ | 165/189 [00:16<00:02,  9.71it/s]frame loading (JPEG):  88%|████████▊ | 166/189 [00:17<00:02,  9.73it/s]frame loading (JPEG):  88%|████████▊ | 167/189 [00:17<00:02,  9.75it/s]frame loading (JPEG):  89%|████████▉ | 168/189 [00:17<00:02,  9.74it/s]frame loading (JPEG):  89%|████████▉ | 169/189 [00:17<00:02,  9.75it/s]frame loading (JPEG):  90%|████████▉ | 170/189 [00:17<00:01,  9.75it/s]frame loading (JPEG):  90%|█████████ | 171/189 [00:17<00:01,  9.74it/s]frame loading (JPEG):  91%|█████████ | 172/189 [00:17<00:01,  9.78it/s]frame loading (JPEG):  92%|█████████▏| 173/189 [00:17<00:01,  9.81it/s]frame loading (JPEG):  92%|█████████▏| 174/189 [00:17<00:01,  9.81it/s]frame loading (JPEG):  93%|█████████▎| 175/189 [00:17<00:01,  9.85it/s]frame loading (JPEG):  93%|█████████▎| 176/189 [00:18<00:01,  9.87it/s]frame loading (JPEG):  94%|█████████▎| 177/189 [00:18<00:01,  9.86it/s]frame loading (JPEG):  94%|█████████▍| 178/189 [00:18<00:01,  9.85it/s]frame loading (JPEG):  95%|█████████▍| 179/189 [00:18<00:01,  9.88it/s]frame loading (JPEG):  95%|█████████▌| 180/189 [00:18<00:00,  9.87it/s]frame loading (JPEG):  96%|█████████▌| 181/189 [00:18<00:00,  9.88it/s]frame loading (JPEG):  96%|█████████▋| 182/189 [00:18<00:00,  9.87it/s]frame loading (JPEG):  97%|█████████▋| 183/189 [00:18<00:00,  9.88it/s]frame loading (JPEG):  97%|█████████▋| 184/189 [00:18<00:00,  9.88it/s]frame loading (JPEG):  98%|█████████▊| 185/189 [00:18<00:00,  9.91it/s]frame loading (JPEG):  98%|█████████▊| 186/189 [00:19<00:00,  9.92it/s]frame loading (JPEG):  99%|█████████▉| 187/189 [00:19<00:00,  9.90it/s]frame loading (JPEG):  99%|█████████▉| 188/189 [00:19<00:00,  9.88it/s]frame loading (JPEG): 100%|██████████| 189/189 [00:19<00:00,  9.88it/s]frame loading (JPEG): 100%|██████████| 189/189 [00:19<00:00,  9.75it/s]
+
+INFO:sam2_masking:
+============================================================
+INFO:sam2_masking:============================================================
+PROMPT INITIALIZATION
+INFO:sam2_masking:PROMPT INITIALIZATION
+============================================================
+INFO:sam2_masking:============================================================
+
+INFO:sam2_masking:
+Attempting AUTOMATIC prompt initialization...
+INFO:sam2_masking:Attempting AUTOMATIC prompt initialization...
+(No user interaction required)
+INFO:sam2_masking:(No user interaction required)
+
+INFO:sam2_masking:
+Detecting initial subject using multi-strategy approach...
+INFO:sam2_masking:Detecting initial subject using multi-strategy approach...
+DEBUG:sam2_masking:  Running robust edge-based detector...
+DEBUG:sam2_masking:    RobustDetector: Processing 3024x4032 image
+DEBUG:sam2_masking:    Component 1 rejected: area_too_small (0.0% < 2.0%)
+DEBUG:sam2_masking:    Component 3 rejected: area_too_small (0.1% < 2.0%)
+DEBUG:sam2_masking:    Component 2: score=0.670 (center=0.25, area=1.00, solid=0.98, aspect=0.30)
+DEBUG:sam2_masking:    Evaluated 1 candidates:
+DEBUG:sam2_masking:      #1: label=2, score=0.670, area=4.0%, center_dist=0.46, aspect=1.31 [SELECTED]
+DEBUG:sam2_masking:  Running improved GrabCut...
+DEBUG:sam2_masking:  Running adaptive threshold...
+DEBUG:sam2_masking:  Running center prior detector...
+DEBUG:sam2_masking:  Strategy results:
+DEBUG:sam2_masking:    [✓] robust_edge: conf=0.67, bbox=(np.int32(1984), np.int32(2344), np.int32(2717), np.int32(3304)), area=4.0% - Detected subject with score=0.670
+DEBUG:sam2_masking:    [✗] grabcut_improved: conf=0.00, bbox=None, area=0.0% - Initial rectangle too large
+DEBUG:sam2_masking:    [✗] adaptive_morphology: conf=0.00, bbox=None, area=0.0% - No valid contours after filtering
+DEBUG:sam2_masking:    [✓] center_prior: conf=0.60, bbox=(30, 877, 2069, 4032), area=52.8% - Center prior detection successful, area=52.8%
+  Final selection:
+INFO:sam2_masking:  Final selection:
+    Strategy: robust_edge
+INFO:sam2_masking:    Strategy: robust_edge
+    Confidence: 0.670
+INFO:sam2_masking:    Confidence: 0.670
+    Bounding box: (1984, 2344) to (2717, 3304)
+INFO:sam2_masking:    Bounding box: (1984, 2344) to (2717, 3304)
+    Bbox size: 733x960 (24.2% x 23.8%)
+INFO:sam2_masking:    Bbox size: 733x960 (24.2% x 23.8%)
+    Area ratio: 5.8%
+INFO:sam2_masking:    Area ratio: 5.8%
+    Center distance: 0.462
+INFO:sam2_masking:    Center distance: 0.462
+    Prompts: 8 foreground, 10 background
+INFO:sam2_masking:    Prompts: 8 foreground, 10 background
+
+INFO:sam2_masking:
+============================================================
+INFO:sam2_masking:============================================================
+AUTOMATIC PROMPT INITIALIZATION SUCCESSFUL
+INFO:sam2_masking:AUTOMATIC PROMPT INITIALIZATION SUCCESSFUL
+============================================================
+INFO:sam2_masking:============================================================
+  Strategy used: robust_edge
+INFO:sam2_masking:  Strategy used: robust_edge
+  Confidence: 0.67
+INFO:sam2_masking:  Confidence: 0.67
+  Foreground points: 8
+INFO:sam2_masking:  Foreground points: 8
+  Background points: 10
+INFO:sam2_masking:  Background points: 10
+  Detected bbox: (np.int32(1984), np.int32(2344), np.int32(2717), np.int32(3304))
+INFO:sam2_masking:  Detected bbox: (np.int32(1984), np.int32(2344), np.int32(2717), np.int32(3304))
+============================================================
+INFO:sam2_masking:============================================================
+
+INFO:sam2_masking:
+Initializing SAM2 tracking...
+INFO:sam2_masking:Initializing SAM2 tracking...
+SAM2 tracking initialized successfully.
+INFO:sam2_masking:SAM2 tracking initialized successfully.
+
+INFO:sam2_masking:
+============================================================
+INFO:sam2_masking:============================================================
+PROCESSING 189 FRAMES
+INFO:sam2_masking:PROCESSING 189 FRAMES
+============================================================
+INFO:sam2_masking:============================================================
+Starting SAM2 propagation...
+INFO:sam2_masking:Starting SAM2 propagation...
+(No user interaction required)
+INFO:sam2_masking:(No user interaction required)
+
+INFO:sam2_masking:
+propagate in video:   0%|          | 0/189 [00:00<?, ?it/s]DEBUG:sam2_masking:  Frame 0: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 0: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 0: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 0: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 0: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 0: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 0: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 0: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:   1%|          | 1/189 [00:03<10:23,  3.32s/it]DEBUG:sam2_masking:  Frame 1: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 1: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 1: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 1: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 1: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 1: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 1: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 1: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:   1%|          | 2/189 [00:07<11:14,  3.61s/it]DEBUG:sam2_masking:  Frame 2: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 2: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 2: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 2: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 2: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 2: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 2: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 2: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:   2%|▏         | 3/189 [00:11<12:10,  3.93s/it]DEBUG:sam2_masking:  Frame 3: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 3: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 3: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 3: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 3: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 3: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 3: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 3: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:   2%|▏         | 4/189 [00:15<12:46,  4.14s/it]DEBUG:sam2_masking:  Frame 4: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 4: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 4: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 4: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 4: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 4: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 4: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 4: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:   3%|▎         | 5/189 [00:19<12:16,  4.00s/it]DEBUG:sam2_masking:  Frame 5: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 5: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 5: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 5: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 5: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 5: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 5: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 5: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:   3%|▎         | 6/189 [00:23<11:56,  3.92s/it]DEBUG:sam2_masking:  Frame 6: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 6: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 6: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 6: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 6: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 6: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 6: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 6: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:   4%|▎         | 7/189 [00:27<11:43,  3.86s/it]DEBUG:sam2_masking:  Frame 7: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 7: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 7: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 7: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 7: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 7: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 7: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 7: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:   4%|▍         | 8/189 [00:30<11:35,  3.84s/it]DEBUG:sam2_masking:  Frame 8: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 8: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 8: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 8: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 8: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 8: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 8: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 8: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:   5%|▍         | 9/189 [00:34<11:28,  3.83s/it]DEBUG:sam2_masking:  Frame 9: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 9: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 9: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 9: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 9: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 9: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 9: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 9: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:   5%|▌         | 10/189 [00:38<11:23,  3.82s/it]DEBUG:sam2_masking:  Frame 10: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 10: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 10: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 10: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 10: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 10: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 10: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 10: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:   6%|▌         | 11/189 [00:42<11:18,  3.81s/it]DEBUG:sam2_masking:  Frame 11: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 11: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 11: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 11: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 11: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 11: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 11: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 11: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:   6%|▋         | 12/189 [00:46<11:13,  3.80s/it]DEBUG:sam2_masking:  Frame 12: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 12: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 12: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 12: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 12: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 12: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 12: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 12: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:   7%|▋         | 13/189 [00:49<11:10,  3.81s/it]DEBUG:sam2_masking:  Frame 13: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 13: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 13: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 13: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 13: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 13: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 13: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 13: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:   7%|▋         | 14/189 [00:53<11:06,  3.81s/it]DEBUG:sam2_masking:  Frame 14: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 14: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 14: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 14: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 14: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 14: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 14: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 14: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:   8%|▊         | 15/189 [00:57<11:03,  3.81s/it]DEBUG:sam2_masking:  Frame 15: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 15: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 15: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 15: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 15: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 15: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 15: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 15: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:   8%|▊         | 16/189 [01:01<10:58,  3.80s/it]DEBUG:sam2_masking:  Frame 16: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 16: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 16: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 16: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 16: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 16: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 16: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 16: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:   9%|▉         | 17/189 [01:05<10:53,  3.80s/it]DEBUG:sam2_masking:  Frame 17: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 17: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 17: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 17: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 17: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 17: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 17: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 17: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  10%|▉         | 18/189 [01:08<10:48,  3.79s/it]DEBUG:sam2_masking:  Frame 18: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 18: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 18: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 18: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 18: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 18: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 18: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 18: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  10%|█         | 19/189 [01:12<10:44,  3.79s/it]DEBUG:sam2_masking:  Frame 19: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 19: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 19: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 19: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 19: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 19: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 19: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 19: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  11%|█         | 20/189 [01:16<10:39,  3.78s/it]DEBUG:sam2_masking:  Frame 20: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 20: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 20: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 20: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 20: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 20: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 20: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 20: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  11%|█         | 21/189 [01:20<10:35,  3.78s/it]DEBUG:sam2_masking:  Frame 21: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 21: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 21: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 21: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 21: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 21: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 21: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 21: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  12%|█▏        | 22/189 [01:24<10:31,  3.78s/it]DEBUG:sam2_masking:  Frame 22: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 22: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 22: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 22: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 22: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 22: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 22: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 22: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  12%|█▏        | 23/189 [01:27<10:27,  3.78s/it]DEBUG:sam2_masking:  Frame 23: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 23: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 23: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 23: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 23: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 23: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 23: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 23: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  13%|█▎        | 24/189 [01:31<10:22,  3.77s/it]DEBUG:sam2_masking:  Frame 24: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 24: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 24: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 24: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 24: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 24: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 24: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 24: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  13%|█▎        | 25/189 [01:35<10:17,  3.77s/it]DEBUG:sam2_masking:  Frame 25: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 25: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 25: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 25: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 25: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 25: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 25: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 25: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  14%|█▍        | 26/189 [01:39<10:11,  3.75s/it]DEBUG:sam2_masking:  Frame 26: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 26: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 26: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 26: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 26: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 26: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 26: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 26: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  14%|█▍        | 27/189 [01:42<10:07,  3.75s/it]DEBUG:sam2_masking:  Frame 27: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 27: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 27: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 27: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 27: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 27: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 27: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 27: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  15%|█▍        | 28/189 [01:46<10:02,  3.74s/it]DEBUG:sam2_masking:  Frame 28: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 28: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 28: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 28: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 28: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 28: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 28: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 28: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  15%|█▌        | 29/189 [01:50<09:57,  3.74s/it]DEBUG:sam2_masking:  Frame 29: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 29: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 29: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 29: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 29: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 29: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 29: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 29: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  16%|█▌        | 30/189 [01:53<09:53,  3.73s/it]DEBUG:sam2_masking:  Frame 30: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 30: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 30: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 30: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 30: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 30: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 30: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 30: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  16%|█▋        | 31/189 [01:57<09:49,  3.73s/it]DEBUG:sam2_masking:  Frame 31: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 31: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 31: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 31: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 31: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 31: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 31: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 31: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  17%|█▋        | 32/189 [02:01<09:44,  3.72s/it]DEBUG:sam2_masking:  Frame 32: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 32: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 32: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 32: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 32: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 32: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 32: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 32: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  17%|█▋        | 33/189 [02:05<09:40,  3.72s/it]DEBUG:sam2_masking:  Frame 33: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 33: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 33: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 33: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 33: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 33: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 33: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 33: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  18%|█▊        | 34/189 [02:08<09:37,  3.72s/it]DEBUG:sam2_masking:  Frame 34: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 34: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 34: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 34: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 34: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 34: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 34: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 34: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  19%|█▊        | 35/189 [02:12<09:33,  3.72s/it]DEBUG:sam2_masking:  Frame 35: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 35: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 35: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 35: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 35: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 35: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 35: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 35: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  19%|█▉        | 36/189 [02:16<09:30,  3.73s/it]DEBUG:sam2_masking:  Frame 36: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 36: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 36: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 36: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 36: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 36: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 36: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 36: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  20%|█▉        | 37/189 [02:20<09:27,  3.73s/it]DEBUG:sam2_masking:  Frame 37: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 37: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 37: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 37: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 37: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 37: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 37: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 37: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  20%|██        | 38/189 [02:23<09:23,  3.73s/it]DEBUG:sam2_masking:  Frame 38: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 38: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 38: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 38: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 38: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 38: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 38: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 38: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  21%|██        | 39/189 [02:27<09:20,  3.74s/it]DEBUG:sam2_masking:  Frame 39: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 39: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 39: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 39: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 39: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 39: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 39: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 39: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  21%|██        | 40/189 [02:31<09:15,  3.72s/it]DEBUG:sam2_masking:  Frame 40: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 40: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 40: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 40: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 40: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 40: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 40: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 40: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  22%|██▏       | 41/189 [02:34<09:08,  3.71s/it]DEBUG:sam2_masking:  Frame 41: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 41: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 41: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 41: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 41: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 41: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 41: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 41: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  22%|██▏       | 42/189 [02:38<09:03,  3.70s/it]DEBUG:sam2_masking:  Frame 42: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 42: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 42: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 42: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 42: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 42: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 42: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 42: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  23%|██▎       | 43/189 [02:42<08:59,  3.69s/it]DEBUG:sam2_masking:  Frame 43: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 43: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 43: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 43: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 43: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 43: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 43: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 43: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  23%|██▎       | 44/189 [02:45<08:54,  3.69s/it]DEBUG:sam2_masking:  Frame 44: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 44: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 44: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 44: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 44: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 44: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 44: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 44: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  24%|██▍       | 45/189 [02:49<08:51,  3.69s/it]DEBUG:sam2_masking:  Frame 45: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 45: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 45: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 45: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 45: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 45: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 45: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 45: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  24%|██▍       | 46/189 [02:53<08:47,  3.69s/it]DEBUG:sam2_masking:  Frame 46: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 46: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 46: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 46: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 46: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 46: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 46: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 46: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  25%|██▍       | 47/189 [02:56<08:43,  3.69s/it]DEBUG:sam2_masking:  Frame 47: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 47: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 47: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 47: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 47: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 47: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 47: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 47: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  25%|██▌       | 48/189 [03:00<08:39,  3.68s/it]DEBUG:sam2_masking:  Frame 48: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 48: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 48: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 48: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 48: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 48: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 48: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 48: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  26%|██▌       | 49/189 [03:04<08:36,  3.69s/it]DEBUG:sam2_masking:  Frame 49: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 49: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 49: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 49: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 49: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 49: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 49: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 49: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  26%|██▋       | 50/189 [03:08<08:32,  3.68s/it]DEBUG:sam2_masking:  Frame 50: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 50: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 50: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 50: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 50: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 50: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 50: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 50: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  27%|██▋       | 51/189 [03:11<08:27,  3.68s/it]DEBUG:sam2_masking:  Frame 51: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 51: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 51: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 51: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 51: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 51: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 51: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 51: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  28%|██▊       | 52/189 [03:15<08:24,  3.69s/it]DEBUG:sam2_masking:  Frame 52: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 52: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 52: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 52: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 52: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 52: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 52: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 52: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  28%|██▊       | 53/189 [03:19<08:21,  3.69s/it]DEBUG:sam2_masking:  Frame 53: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 53: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 53: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 53: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 53: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 53: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 53: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 53: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  29%|██▊       | 54/189 [03:22<08:16,  3.68s/it]DEBUG:sam2_masking:  Frame 54: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 54: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 54: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 54: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 54: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 54: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 54: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 54: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  29%|██▉       | 55/189 [03:26<08:12,  3.68s/it]DEBUG:sam2_masking:  Frame 55: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 55: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 55: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 55: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 55: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 55: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 55: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 55: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  30%|██▉       | 56/189 [03:30<08:08,  3.67s/it]DEBUG:sam2_masking:  Frame 56: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 56: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 56: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 56: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 56: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 56: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 56: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 56: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  30%|███       | 57/189 [03:33<08:04,  3.67s/it]DEBUG:sam2_masking:  Frame 57: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 57: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 57: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 57: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 57: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 57: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 57: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 57: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  31%|███       | 58/189 [03:37<08:01,  3.67s/it]DEBUG:sam2_masking:  Frame 58: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 58: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 58: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 58: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 58: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 58: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 58: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 58: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  31%|███       | 59/189 [03:41<07:57,  3.67s/it]DEBUG:sam2_masking:  Frame 59: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 59: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 59: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 59: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 59: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 59: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 59: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 59: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  32%|███▏      | 60/189 [03:44<07:53,  3.67s/it]DEBUG:sam2_masking:  Frame 60: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 60: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 60: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 60: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 60: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 60: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 60: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 60: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  32%|███▏      | 61/189 [03:48<07:50,  3.67s/it]DEBUG:sam2_masking:  Frame 61: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 61: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 61: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 61: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 61: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 61: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 61: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 61: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  33%|███▎      | 62/189 [03:52<07:46,  3.67s/it]DEBUG:sam2_masking:  Frame 62: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 62: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 62: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 62: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 62: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 62: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 62: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 62: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  33%|███▎      | 63/189 [03:55<07:42,  3.67s/it]DEBUG:sam2_masking:  Frame 63: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 63: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 63: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 63: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 63: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 63: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 63: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 63: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  34%|███▍      | 64/189 [03:59<07:39,  3.68s/it]DEBUG:sam2_masking:  Frame 64: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 64: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 64: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 64: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 64: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 64: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 64: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 64: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  34%|███▍      | 65/189 [04:03<07:35,  3.68s/it]DEBUG:sam2_masking:  Frame 65: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 65: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 65: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 65: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 65: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 65: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 65: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 65: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  35%|███▍      | 66/189 [04:06<07:32,  3.68s/it]DEBUG:sam2_masking:  Frame 66: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 66: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 66: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 66: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 66: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 66: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 66: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 66: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  35%|███▌      | 67/189 [04:10<07:28,  3.68s/it]DEBUG:sam2_masking:  Frame 67: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 67: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 67: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 67: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 67: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 67: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 67: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 67: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  36%|███▌      | 68/189 [04:14<07:24,  3.67s/it]DEBUG:sam2_masking:  Frame 68: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 68: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 68: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 68: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 68: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 68: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 68: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 68: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  37%|███▋      | 69/189 [04:17<07:22,  3.69s/it]DEBUG:sam2_masking:  Frame 69: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 69: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 69: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 69: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 69: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 69: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 69: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 69: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  37%|███▋      | 70/189 [04:21<07:20,  3.70s/it]DEBUG:sam2_masking:  Frame 70: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 70: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 70: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 70: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 70: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 70: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 70: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 70: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  38%|███▊      | 71/189 [04:25<07:19,  3.73s/it]DEBUG:sam2_masking:  Frame 71: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 71: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 71: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 71: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 71: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 71: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 71: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 71: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  38%|███▊      | 72/189 [04:29<07:16,  3.73s/it]DEBUG:sam2_masking:  Frame 72: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 72: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 72: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 72: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 72: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 72: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 72: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 72: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  39%|███▊      | 73/189 [04:32<07:12,  3.73s/it]DEBUG:sam2_masking:  Frame 73: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 73: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 73: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 73: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 73: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 73: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 73: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 73: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  39%|███▉      | 74/189 [04:36<07:08,  3.73s/it]DEBUG:sam2_masking:  Frame 74: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 74: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 74: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 74: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 74: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 74: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 74: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 74: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  40%|███▉      | 75/189 [04:40<07:04,  3.72s/it]DEBUG:sam2_masking:  Frame 75: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 75: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 75: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 75: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 75: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 75: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 75: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 75: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  40%|████      | 76/189 [04:44<07:00,  3.72s/it]DEBUG:sam2_masking:  Frame 76: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 76: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 76: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 76: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 76: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 76: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 76: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 76: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  41%|████      | 77/189 [04:47<06:57,  3.73s/it]DEBUG:sam2_masking:  Frame 77: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 77: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 77: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 77: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 77: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 77: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 77: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 77: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  41%|████▏     | 78/189 [04:51<06:54,  3.73s/it]DEBUG:sam2_masking:  Frame 78: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 78: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 78: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 78: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 78: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 78: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 78: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 78: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  42%|████▏     | 79/189 [04:55<06:49,  3.72s/it]DEBUG:sam2_masking:  Frame 79: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 79: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 79: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 79: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 79: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 79: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 79: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 79: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  42%|████▏     | 80/189 [04:58<06:45,  3.72s/it]DEBUG:sam2_masking:  Frame 80: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 80: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 80: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 80: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 80: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 80: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 80: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 80: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  43%|████▎     | 81/189 [05:02<06:40,  3.71s/it]DEBUG:sam2_masking:  Frame 81: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 81: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 81: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 81: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 81: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 81: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 81: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 81: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  43%|████▎     | 82/189 [05:06<06:36,  3.71s/it]DEBUG:sam2_masking:  Frame 82: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 82: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 82: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 82: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 82: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 82: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 82: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 82: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  44%|████▍     | 83/189 [05:10<06:32,  3.70s/it]DEBUG:sam2_masking:  Frame 83: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 83: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 83: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 83: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 83: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 83: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 83: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 83: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  44%|████▍     | 84/189 [05:13<06:28,  3.70s/it]DEBUG:sam2_masking:  Frame 84: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 84: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 84: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 84: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 84: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 84: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 84: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 84: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  45%|████▍     | 85/189 [05:17<06:23,  3.69s/it]DEBUG:sam2_masking:  Frame 85: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 85: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 85: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 85: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 85: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 85: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 85: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 85: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  46%|████▌     | 86/189 [05:21<06:23,  3.72s/it]DEBUG:sam2_masking:  Frame 86: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 86: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 86: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 86: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 86: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 86: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 86: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 86: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  46%|████▌     | 87/189 [05:24<06:18,  3.71s/it]DEBUG:sam2_masking:  Frame 87: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 87: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 87: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 87: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 87: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 87: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 87: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 87: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  47%|████▋     | 88/189 [05:28<06:13,  3.70s/it]DEBUG:sam2_masking:  Frame 88: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 88: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 88: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 88: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 88: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 88: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 88: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 88: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  47%|████▋     | 89/189 [05:32<06:08,  3.68s/it]DEBUG:sam2_masking:  Frame 89: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 89: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 89: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 89: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 89: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 89: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 89: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 89: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  48%|████▊     | 90/189 [05:35<06:04,  3.68s/it]DEBUG:sam2_masking:  Frame 90: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 90: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 90: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 90: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 90: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 90: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 90: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 90: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  48%|████▊     | 91/189 [05:39<06:00,  3.68s/it]DEBUG:sam2_masking:  Frame 91: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 91: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 91: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 91: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 91: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 91: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 91: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 91: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  49%|████▊     | 92/189 [05:43<05:56,  3.67s/it]DEBUG:sam2_masking:  Frame 92: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 92: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 92: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 92: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 92: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 92: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 92: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 92: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  49%|████▉     | 93/189 [05:46<05:52,  3.67s/it]DEBUG:sam2_masking:  Frame 93: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 93: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 93: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 93: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 93: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 93: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 93: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 93: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  50%|████▉     | 94/189 [05:50<05:48,  3.67s/it]DEBUG:sam2_masking:  Frame 94: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 94: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 94: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 94: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 94: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 94: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 94: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 94: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  50%|█████     | 95/189 [05:54<05:44,  3.67s/it]DEBUG:sam2_masking:  Frame 95: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 95: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 95: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 95: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 95: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 95: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 95: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 95: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  51%|█████     | 96/189 [05:57<05:41,  3.67s/it]DEBUG:sam2_masking:  Frame 96: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 96: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 96: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 96: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 96: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 96: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 96: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 96: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  51%|█████▏    | 97/189 [06:01<05:37,  3.67s/it]DEBUG:sam2_masking:  Frame 97: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 97: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 97: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 97: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 97: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 97: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 97: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 97: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  52%|█████▏    | 98/189 [06:05<05:33,  3.67s/it]DEBUG:sam2_masking:  Frame 98: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 98: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 98: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 98: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 98: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 98: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 98: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 98: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  52%|█████▏    | 99/189 [06:08<05:29,  3.67s/it]DEBUG:sam2_masking:  Frame 99: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 99: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 99: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 99: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 99: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 99: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 99: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 99: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  53%|█████▎    | 100/189 [06:12<05:26,  3.66s/it]DEBUG:sam2_masking:  Frame 100: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 100: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 100: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 100: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 100: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 100: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 100: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 100: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  53%|█████▎    | 101/189 [06:16<05:23,  3.67s/it]DEBUG:sam2_masking:  Frame 101: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 101: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 101: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 101: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 101: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 101: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 101: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 101: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  54%|█████▍    | 102/189 [06:22<06:30,  4.49s/it]DEBUG:sam2_masking:  Frame 102: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 102: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 102: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 102: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 102: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 102: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 102: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 102: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  54%|█████▍    | 103/189 [06:26<06:04,  4.24s/it]DEBUG:sam2_masking:  Frame 103: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 103: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 103: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 103: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 103: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 103: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 103: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 103: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  55%|█████▌    | 104/189 [06:29<05:46,  4.07s/it]DEBUG:sam2_masking:  Frame 104: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 104: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 104: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 104: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 104: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 104: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 104: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 104: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  56%|█████▌    | 105/189 [06:33<05:32,  3.96s/it]DEBUG:sam2_masking:  Frame 105: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 105: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 105: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 105: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 105: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 105: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 105: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 105: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  56%|█████▌    | 106/189 [06:37<05:21,  3.87s/it]DEBUG:sam2_masking:  Frame 106: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 106: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 106: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 106: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 106: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 106: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 106: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 106: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  57%|█████▋    | 107/189 [06:41<05:20,  3.91s/it]DEBUG:sam2_masking:  Frame 107: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 107: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 107: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 107: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 107: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 107: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 107: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 107: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  57%|█████▋    | 108/189 [06:45<05:17,  3.93s/it]DEBUG:sam2_masking:  Frame 108: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 108: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 108: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 108: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 108: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 108: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 108: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 108: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  58%|█████▊    | 109/189 [06:49<05:15,  3.95s/it]DEBUG:sam2_masking:  Frame 109: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 109: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 109: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 109: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 109: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 109: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 109: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 109: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  58%|█████▊    | 110/189 [06:53<05:11,  3.94s/it]DEBUG:sam2_masking:  Frame 110: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 110: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 110: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 110: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 110: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 110: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 110: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 110: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  59%|█████▊    | 111/189 [06:56<05:03,  3.89s/it]DEBUG:sam2_masking:  Frame 111: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 111: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 111: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 111: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 111: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 111: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 111: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 111: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  59%|█████▉    | 112/189 [07:00<04:57,  3.86s/it]DEBUG:sam2_masking:  Frame 112: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 112: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 112: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 112: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 112: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 112: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 112: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 112: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  60%|█████▉    | 113/189 [07:04<04:53,  3.86s/it]DEBUG:sam2_masking:  Frame 113: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 113: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 113: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 113: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 113: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 113: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 113: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 113: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  60%|██████    | 114/189 [07:08<04:48,  3.84s/it]DEBUG:sam2_masking:  Frame 114: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 114: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 114: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 114: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 114: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 114: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 114: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 114: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  61%|██████    | 115/189 [07:12<04:43,  3.83s/it]DEBUG:sam2_masking:  Frame 115: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 115: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 115: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 115: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 115: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 115: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 115: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 115: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  61%|██████▏   | 116/189 [07:16<04:40,  3.84s/it]DEBUG:sam2_masking:  Frame 116: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 116: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 116: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 116: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 116: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 116: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 116: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 116: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  62%|██████▏   | 117/189 [07:19<04:35,  3.83s/it]DEBUG:sam2_masking:  Frame 117: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 117: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 117: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 117: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 117: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 117: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 117: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 117: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  62%|██████▏   | 118/189 [07:23<04:32,  3.83s/it]DEBUG:sam2_masking:  Frame 118: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 118: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 118: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 118: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 118: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 118: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 118: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 118: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  63%|██████▎   | 119/189 [07:27<04:27,  3.83s/it]DEBUG:sam2_masking:  Frame 119: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 119: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 119: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 119: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 119: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 119: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 119: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 119: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  63%|██████▎   | 120/189 [07:31<04:24,  3.83s/it]DEBUG:sam2_masking:  Frame 120: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 120: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 120: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 120: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 120: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 120: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 120: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 120: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  64%|██████▍   | 121/189 [07:35<04:21,  3.84s/it]DEBUG:sam2_masking:  Frame 121: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 121: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 121: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 121: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 121: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 121: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 121: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 121: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  65%|██████▍   | 122/189 [07:39<04:17,  3.84s/it]DEBUG:sam2_masking:  Frame 122: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 122: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 122: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 122: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 122: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 122: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 122: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 122: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  65%|██████▌   | 123/189 [07:42<04:12,  3.83s/it]DEBUG:sam2_masking:  Frame 123: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 123: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 123: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 123: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 123: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 123: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 123: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 123: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  66%|██████▌   | 124/189 [07:46<04:07,  3.81s/it]DEBUG:sam2_masking:  Frame 124: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 124: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 124: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 124: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 124: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 124: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 124: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 124: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  66%|██████▌   | 125/189 [07:50<04:03,  3.81s/it]DEBUG:sam2_masking:  Frame 125: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 125: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 125: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 125: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 125: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 125: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 125: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 125: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  67%|██████▋   | 126/189 [07:54<04:01,  3.83s/it]DEBUG:sam2_masking:  Frame 126: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 126: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 126: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 126: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 126: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 126: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 126: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 126: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  67%|██████▋   | 127/189 [07:58<04:02,  3.90s/it]DEBUG:sam2_masking:  Frame 127: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 127: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 127: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 127: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 127: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 127: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 127: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 127: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  68%|██████▊   | 128/189 [08:02<03:57,  3.89s/it]DEBUG:sam2_masking:  Frame 128: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 128: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 128: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 128: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 128: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 128: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 128: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 128: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  68%|██████▊   | 129/189 [08:06<03:58,  3.98s/it]DEBUG:sam2_masking:  Frame 129: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 129: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 129: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 129: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 129: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 129: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 129: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 129: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  69%|██████▉   | 130/189 [08:11<04:20,  4.41s/it]DEBUG:sam2_masking:  Frame 130: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 130: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 130: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 130: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 130: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 130: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 130: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 130: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  69%|██████▉   | 131/189 [08:17<04:38,  4.81s/it]DEBUG:sam2_masking:  Frame 131: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 131: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 131: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 131: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 131: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 131: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 131: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 131: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  70%|██████▉   | 132/189 [08:23<04:44,  5.00s/it]DEBUG:sam2_masking:  Frame 132: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 132: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 132: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 132: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 132: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 132: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 132: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 132: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  70%|███████   | 133/189 [08:27<04:38,  4.97s/it]DEBUG:sam2_masking:  Frame 133: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 133: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 133: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 133: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 133: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 133: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 133: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 133: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  71%|███████   | 134/189 [08:31<04:15,  4.65s/it]DEBUG:sam2_masking:  Frame 134: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 134: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 134: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 134: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 134: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 134: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 134: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 134: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  71%|███████▏  | 135/189 [08:35<03:56,  4.37s/it]DEBUG:sam2_masking:  Frame 135: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 135: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 135: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 135: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 135: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 135: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 135: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 135: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  72%|███████▏  | 136/189 [08:39<03:42,  4.20s/it]DEBUG:sam2_masking:  Frame 136: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 136: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 136: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 136: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 136: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 136: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 136: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 136: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  72%|███████▏  | 137/189 [08:43<03:34,  4.12s/it]DEBUG:sam2_masking:  Frame 137: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 137: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 137: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 137: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 137: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 137: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 137: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 137: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  73%|███████▎  | 138/189 [08:47<03:26,  4.06s/it]DEBUG:sam2_masking:  Frame 138: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 138: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 138: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 138: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 138: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 138: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 138: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 138: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  74%|███████▎  | 139/189 [08:51<03:19,  3.99s/it]DEBUG:sam2_masking:  Frame 139: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 139: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 139: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 139: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 139: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 139: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 139: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 139: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  74%|███████▍  | 140/189 [08:57<03:56,  4.82s/it]DEBUG:sam2_masking:  Frame 140: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 140: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 140: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 140: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 140: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 140: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 140: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 140: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  75%|███████▍  | 141/189 [09:01<03:37,  4.54s/it]DEBUG:sam2_masking:  Frame 141: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 141: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 141: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 141: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 141: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 141: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 141: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 141: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  75%|███████▌  | 142/189 [09:05<03:23,  4.34s/it]DEBUG:sam2_masking:  Frame 142: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 142: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 142: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 142: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 142: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 142: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 142: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 142: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  76%|███████▌  | 143/189 [09:09<03:15,  4.25s/it]DEBUG:sam2_masking:  Frame 143: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 143: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 143: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 143: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 143: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 143: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 143: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 143: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  76%|███████▌  | 144/189 [09:13<03:06,  4.14s/it]DEBUG:sam2_masking:  Frame 144: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 144: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 144: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 144: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 144: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 144: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 144: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 144: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  77%|███████▋  | 145/189 [09:17<03:01,  4.13s/it]DEBUG:sam2_masking:  Frame 145: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 145: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 145: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 145: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 145: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 145: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 145: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 145: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  77%|███████▋  | 146/189 [09:22<03:08,  4.38s/it]DEBUG:sam2_masking:  Frame 146: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 146: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 146: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 146: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 146: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 146: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 146: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 146: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  78%|███████▊  | 147/189 [09:27<03:11,  4.56s/it]DEBUG:sam2_masking:  Frame 147: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 147: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 147: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 147: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 147: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 147: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 147: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 147: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  78%|███████▊  | 148/189 [09:32<03:09,  4.61s/it]DEBUG:sam2_masking:  Frame 148: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 148: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 148: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 148: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 148: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 148: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 148: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 148: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  79%|███████▉  | 149/189 [09:37<03:14,  4.86s/it]DEBUG:sam2_masking:  Frame 149: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 149: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 149: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 149: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 149: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 149: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 149: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 149: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  79%|███████▉  | 150/189 [09:42<03:07,  4.81s/it]DEBUG:sam2_masking:  Frame 150: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 150: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 150: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 150: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 150: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 150: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 150: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 150: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  80%|███████▉  | 151/189 [09:47<03:02,  4.80s/it]DEBUG:sam2_masking:  Frame 151: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 151: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 151: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 151: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 151: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 151: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 151: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 151: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  80%|████████  | 152/189 [09:51<02:56,  4.78s/it]DEBUG:sam2_masking:  Frame 152: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 152: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 152: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 152: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 152: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 152: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 152: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 152: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  81%|████████  | 153/189 [09:56<02:52,  4.78s/it]DEBUG:sam2_masking:  Frame 153: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 153: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 153: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 153: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 153: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 153: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 153: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 153: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  81%|████████▏ | 154/189 [10:00<02:39,  4.56s/it]DEBUG:sam2_masking:  Frame 154: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 154: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 154: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 154: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 154: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 154: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 154: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 154: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  82%|████████▏ | 155/189 [10:04<02:28,  4.36s/it]DEBUG:sam2_masking:  Frame 155: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 155: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 155: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 155: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 155: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 155: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 155: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 155: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  83%|████████▎ | 156/189 [10:08<02:17,  4.17s/it]DEBUG:sam2_masking:  Frame 156: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 156: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 156: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 156: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 156: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 156: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 156: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 156: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  83%|████████▎ | 157/189 [10:12<02:09,  4.04s/it]DEBUG:sam2_masking:  Frame 157: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 157: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 157: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 157: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 157: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 157: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 157: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 157: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  84%|████████▎ | 158/189 [10:15<02:02,  3.96s/it]DEBUG:sam2_masking:  Frame 158: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 158: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 158: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 158: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 158: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 158: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 158: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 158: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  84%|████████▍ | 159/189 [10:19<01:57,  3.90s/it]DEBUG:sam2_masking:  Frame 159: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 159: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 159: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 159: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 159: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 159: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 159: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 159: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  85%|████████▍ | 160/189 [10:23<01:51,  3.86s/it]DEBUG:sam2_masking:  Frame 160: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 160: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 160: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 160: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 160: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 160: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 160: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 160: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  85%|████████▌ | 161/189 [10:27<01:47,  3.85s/it]DEBUG:sam2_masking:  Frame 161: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 161: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 161: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 161: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 161: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 161: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 161: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 161: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  86%|████████▌ | 162/189 [10:31<01:44,  3.86s/it]DEBUG:sam2_masking:  Frame 162: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 162: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 162: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 162: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 162: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 162: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 162: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 162: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  86%|████████▌ | 163/189 [10:35<01:41,  3.90s/it]DEBUG:sam2_masking:  Frame 163: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 163: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 163: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 163: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 163: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 163: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 163: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 163: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  87%|████████▋ | 164/189 [10:39<01:37,  3.91s/it]DEBUG:sam2_masking:  Frame 164: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 164: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 164: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 164: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 164: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 164: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 164: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 164: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  87%|████████▋ | 165/189 [10:42<01:34,  3.93s/it]DEBUG:sam2_masking:  Frame 165: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 165: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 165: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 165: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 165: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 165: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 165: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 165: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  88%|████████▊ | 166/189 [10:46<01:30,  3.95s/it]DEBUG:sam2_masking:  Frame 166: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 166: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 166: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 166: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 166: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 166: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 166: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 166: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  88%|████████▊ | 167/189 [10:51<01:28,  4.01s/it]DEBUG:sam2_masking:  Frame 167: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 167: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 167: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 167: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 167: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 167: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 167: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 167: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  89%|████████▉ | 168/189 [10:55<01:25,  4.08s/it]DEBUG:sam2_masking:  Frame 168: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 168: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 168: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 168: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 168: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 168: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 168: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 168: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  89%|████████▉ | 169/189 [10:59<01:21,  4.06s/it]DEBUG:sam2_masking:  Frame 169: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 169: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 169: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 169: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 169: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 169: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 169: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 169: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  90%|████████▉ | 170/189 [11:03<01:16,  4.01s/it]DEBUG:sam2_masking:  Frame 170: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 170: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 170: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 170: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 170: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 170: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 170: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 170: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  90%|█████████ | 171/189 [11:07<01:14,  4.16s/it]DEBUG:sam2_masking:  Frame 171: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 171: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 171: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 171: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 171: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 171: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 171: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 171: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  91%|█████████ | 172/189 [11:12<01:13,  4.31s/it]DEBUG:sam2_masking:  Frame 172: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 172: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 172: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 172: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 172: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 172: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 172: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 172: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  92%|█████████▏| 173/189 [11:16<01:09,  4.32s/it]DEBUG:sam2_masking:  Frame 173: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 173: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 173: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 173: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 173: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 173: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 173: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 173: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  92%|█████████▏| 174/189 [11:21<01:06,  4.41s/it]DEBUG:sam2_masking:  Frame 174: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 174: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 174: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 174: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 174: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 174: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 174: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 174: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  93%|█████████▎| 175/189 [11:25<01:01,  4.41s/it]DEBUG:sam2_masking:  Frame 175: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 175: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 175: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 175: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 175: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 175: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 175: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 175: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  93%|█████████▎| 176/189 [11:30<00:58,  4.50s/it]DEBUG:sam2_masking:  Frame 176: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 176: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 176: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 176: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 176: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 176: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 176: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 176: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+  Processing: 1/189 (0.5%) Q=0.64 SIFT=1     Processing: 2/189 (1.1%) Q=0.65 SIFT=5     Processing: 3/189 (1.6%) Q=0.54 SIFT=2     Processing: 4/189 (2.1%) Q=0.44 SIFT=5     Processing: 5/189 (2.6%) Q=0.56 SIFT=9     Processing: 6/189 (3.2%) Q=0.58 SIFT=4     Processing: 7/189 (3.7%) Q=0.59 SIFT=7     Processing: 8/189 (4.2%) Q=0.60 SIFT=4     Processing: 9/189 (4.8%) Q=0.65 SIFT=7     Processing: 10/189 (5.3%) Q=0.64 SIFT=6     Processing: 11/189 (5.8%) Q=0.61 SIFT=9     Processing: 12/189 (6.3%) Q=0.57 SIFT=5     Processing: 13/189 (6.9%) Q=0.64 SIFT=5     Processing: 14/189 (7.4%) Q=0.65 SIFT=6     Processing: 15/189 (7.9%) Q=0.64 SIFT=6     Processing: 16/189 (8.5%) Q=0.62 SIFT=3     Processing: 17/189 (9.0%) Q=0.59 SIFT=3     Processing: 18/189 (9.5%) Q=0.58 SIFT=1     Processing: 19/189 (10.1%) Q=0.57 SIFT=3     Processing: 20/189 (10.6%) Q=0.57 SIFT=2     Processing: 21/189 (11.1%) Q=0.58 SIFT=1     Processing: 22/189 (11.6%) Q=0.57 SIFT=0     Processing: 23/189 (12.2%) Q=0.57 SIFT=5     Processing: 24/189 (12.7%) Q=0.53 SIFT=0     Processing: 25/189 (13.2%) Q=0.53 SIFT=1     Processing: 26/189 (13.8%) Q=0.53 SIFT=2     Processing: 27/189 (14.3%) Q=0.54 SIFT=0     Processing: 28/189 (14.8%) Q=0.58 SIFT=1     Processing: 29/189 (15.3%) Q=0.57 SIFT=1     Processing: 30/189 (15.9%) Q=0.54 SIFT=1     Processing: 31/189 (16.4%) Q=0.55 SIFT=0     Processing: 32/189 (16.9%) Q=0.56 SIFT=0     Processing: 33/189 (17.5%) Q=0.52 SIFT=0     Processing: 34/189 (18.0%) Q=0.50 SIFT=0     Processing: 35/189 (18.5%) Q=0.36 SIFT=0     Processing: 36/189 (19.0%) Q=0.27 SIFT=0     Processing: 37/189 (19.6%) Q=0.27 SIFT=0     Processing: 38/189 (20.1%) Q=0.31 SIFT=0     Processing: 39/189 (20.6%) Q=0.27 SIFT=0     Processing: 40/189 (21.2%) Q=0.72 SIFT=0     Processing: 41/189 (21.7%) Q=0.80 SIFT=0     Processing: 42/189 (22.2%) Q=0.80 SIFT=0     Processing: 43/189 (22.8%) Q=0.80 SIFT=0     Processing: 44/189 (23.3%) Q=0.80 SIFT=0     Processing: 45/189 (23.8%) Q=0.80 SIFT=0     Processing: 46/189 (24.3%) Q=0.80 SIFT=0     Processing: 47/189 (24.9%) Q=0.80 SIFT=0     Processing: 48/189 (25.4%) Q=0.80 SIFT=0     Processing: 49/189 (25.9%) Q=0.80 SIFT=0     Processing: 50/189 (26.5%) Q=0.80 SIFT=0     Processing: 51/189 (27.0%) Q=0.80 SIFT=0     Processing: 52/189 (27.5%) Q=0.80 SIFT=0     Processing: 53/189 (28.0%) Q=0.80 SIFT=0     Processing: 54/189 (28.6%) Q=0.80 SIFT=0     Processing: 55/189 (29.1%) Q=0.80 SIFT=0     Processing: 56/189 (29.6%) Q=0.80 SIFT=0     Processing: 57/189 (30.2%) Q=0.80 SIFT=0     Processing: 58/189 (30.7%) Q=0.80 SIFT=0     Processing: 59/189 (31.2%) Q=0.80 SIFT=0     Processing: 60/189 (31.7%) Q=0.80 SIFT=0     Processing: 61/189 (32.3%) Q=0.80 SIFT=0     Processing: 62/189 (32.8%) Q=0.80 SIFT=0     Processing: 63/189 (33.3%) Q=0.80 SIFT=0     Processing: 64/189 (33.9%) Q=0.80 SIFT=0     Processing: 65/189 (34.4%) Q=0.80 SIFT=0     Processing: 66/189 (34.9%) Q=0.80 SIFT=0     Processing: 67/189 (35.4%) Q=0.80 SIFT=0     Processing: 68/189 (36.0%) Q=0.80 SIFT=0     Processing: 69/189 (36.5%) Q=0.29 SIFT=3     Processing: 70/189 (37.0%) Q=0.32 SIFT=2     Processing: 71/189 (37.6%) Q=0.32 SIFT=2     Processing: 72/189 (38.1%) Q=0.32 SIFT=1     Processing: 73/189 (38.6%) Q=0.37 SIFT=1     Processing: 74/189 (39.2%) Q=0.50 SIFT=4     Processing: 75/189 (39.7%) Q=0.55 SIFT=2     Processing: 76/189 (40.2%) Q=0.56 SIFT=2     Processing: 77/189 (40.7%) Q=0.52 SIFT=3     Processing: 78/189 (41.3%) Q=0.43 SIFT=1     Processing: 79/189 (41.8%) Q=0.36 SIFT=1     Processing: 80/189 (42.3%) Q=0.33 SIFT=4     Processing: 81/189 (42.9%) Q=0.31 SIFT=3     Processing: 82/189 (43.4%) Q=0.42 SIFT=3     Processing: 83/189 (43.9%) Q=0.46 SIFT=2     Processing: 84/189 (44.4%) Q=0.46 SIFT=2     Processing: 85/189 (45.0%) Q=0.40 SIFT=0     Processing: 86/189 (45.5%) Q=0.27 SIFT=0     Processing: 87/189 (46.0%) Q=0.72 SIFT=0     Processing: 88/189 (46.6%) Q=0.80 SIFT=0     Processing: 89/189 (47.1%) Q=0.80 SIFT=0     Processing: 90/189 (47.6%) Q=0.80 SIFT=0     Processing: 91/189 (48.1%) Q=0.80 SIFT=0     Processing: 92/189 (48.7%) Q=0.80 SIFT=0     Processing: 93/189 (49.2%) Q=0.80 SIFT=0     Processing: 94/189 (49.7%) Q=0.80 SIFT=0     Processing: 95/189 (50.3%) Q=0.80 SIFT=0     Processing: 96/189 (50.8%) Q=0.80 SIFT=0     Processing: 97/189 (51.3%) Q=0.80 SIFT=0     Processing: 98/189 (51.9%) Q=0.80 SIFT=0     Processing: 99/189 (52.4%) Q=0.80 SIFT=0     Processing: 100/189 (52.9%) Q=0.80 SIFT=0     Processing: 101/189 (53.4%) Q=0.80 SIFT=0     Processing: 102/189 (54.0%) Q=0.32 SIFT=2     Processing: 103/189 (54.5%) Q=0.72 SIFT=0     Processing: 104/189 (55.0%) Q=0.80 SIFT=0     Processing: 105/189 (55.6%) Q=0.80 SIFT=0     Processing: 106/189 (56.1%) Q=0.80 SIFT=0     Processing: 107/189 (56.6%) Q=0.33 SIFT=0     Processing: 108/189 (57.1%) Q=0.47 SIFT=0     Processing: 109/189 (57.7%) Q=0.54 SIFT=0     Processing: 110/189 (58.2%) Q=0.57 SIFT=0     Processing: 111/189 (58.7%) Q=0.59 SIFT=0     Processing: 112/189 (59.3%) Q=0.58 SIFT=0     Processing: 113/189 (59.8%) Q=0.58 SIFT=0     Processing: 114/189 (60.3%) Q=0.63 SIFT=0     Processing: 115/189 (60.8%) Q=0.63 SIFT=3     Processing: 116/189 (61.4%) Q=0.62 SIFT=0     Processing: 117/189 (61.9%) Q=0.63 SIFT=0     Processing: 118/189 (62.4%) Q=0.61 SIFT=0     Processing: 119/189 (63.0%) Q=0.61 SIFT=0     Processing: 120/189 (63.5%) Q=0.61 SIFT=0     Processing: 121/189 (64.0%) Q=0.61 SIFT=0     Processing: 122/189 (64.6%) Q=0.62 SIFT=0     Processing: 123/189 (65.1%) Q=0.65 SIFT=0     Processing: 124/189 (65.6%) Q=0.61 SIFT=0     Processing: 125/189 (66.1%) Q=0.58 SIFT=0     Processing: 126/189 (66.7%) Q=0.55 SIFT=0     Processing: 127/189 (67.2%) Q=0.55 SIFT=0     Processing: 128/189 (67.7%) Q=0.48 SIFT=0     Processing: 129/189 (68.3%) Q=0.46 SIFT=0     Processing: 130/189 (68.8%) Q=0.54 SIFT=0     Processing: 131/189 (69.3%) Q=0.47 SIFT=1     Processing: 132/189 (69.8%) Q=0.55 SIFT=1     Processing: 133/189 (70.4%) Q=0.56 SIFT=0     Processing: 134/189 (70.9%) Q=0.43 SIFT=1     Processing: 135/189 (71.4%) Q=0.53 SIFT=1     Processing: 136/189 (72.0%) Q=0.53 SIFT=1     Processing: 137/189 (72.5%) Q=0.45 SIFT=0     Processing: 138/189 (73.0%) Q=0.40 SIFT=0     Processing: 139/189 (73.5%) Q=0.44 SIFT=0     Processing: 140/189 (74.1%) Q=0.45 SIFT=0     Processing: 141/189 (74.6%) Q=0.52 SIFT=0     Processing: 142/189 (75.1%) Q=0.56 SIFT=0     Processing: 143/189 (75.7%) Q=0.48 SIFT=0     Processing: 144/189 (76.2%) Q=0.48 SIFT=0     Processing: 145/189 (76.7%) Q=0.48 SIFT=0     Processing: 146/189 (77.2%) Q=0.29 SIFT=0     Processing: 147/189 (77.8%) Q=0.32 SIFT=0     Processing: 148/189 (78.3%) Q=0.40 SIFT=0     Processing: 149/189 (78.8%) Q=0.48 SIFT=0     Processing: 150/189 (79.4%) Q=0.55 SIFT=0     Processing: 151/189 (79.9%) Q=0.59 SIFT=0     Processing: 152/189 (80.4%) Q=0.59 SIFT=0     Processing: 153/189 (81.0%) Q=0.62 SIFT=0     Processing: 154/189 (81.5%) Q=0.61 SIFT=0     Processing: 155/189 (82.0%) Q=0.50 SIFT=0     Processing: 156/189 (82.5%) Q=0.57 SIFT=0     Processing: 157/189 (83.1%) Q=0.44 SIFT=0     Processing: 158/189 (83.6%) Q=0.43 SIFT=0     Processing: 159/189 (84.1%) Q=0.51 SIFT=3     Processing: 160/189 (84.7%) Q=0.44 SIFT=0     Processing: 161/189 (85.2%) Q=0.38 SIFT=0     Processing: 162/189 (85.7%) Q=0.34 SIFT=0     Processing: 163/189 (86.2%) Q=0.43 SIFT=0     Processing: 164/189 (86.8%) Q=0.30 SIFT=3     Processing: 165/189 (87.3%) Q=0.35 SIFT=2     Processing: 166/189 (87.8%) Q=0.47 SIFT=0     Processing: 167/189 (88.4%) Q=0.51 SIFT=5     Processing: 168/189 (88.9%) Q=0.54 SIFT=3     Processing: 169/189 (89.4%) Q=0.53 SIFT=4     Processing: 170/189 (89.9%) Q=0.54 SIFT=3     Processing: 171/189 (90.5%) Q=0.42 SIFT=5     Processing: 172/189 (91.0%) Q=0.52 SIFT=3     Processing: 173/189 (91.5%) Q=0.56 SIFT=5     Processing: 174/189 (92.1%) Q=0.58 SIFT=6     Processing: 175/189 (92.6%) Q=0.63 SIFT=7     Processing: 176/189 (93.1%) Q=0.61 SIFT=7     Processing: 177/189 (93.7%) Q=0.61 SIFT=5   propagate in video:  94%|█████████▎| 177/189 [11:35<00:56,  4.75s/it]DEBUG:sam2_masking:  Frame 177: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 177: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 177: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 177: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 177: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 177: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 177: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 177: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  94%|█████████▍| 178/189 [11:40<00:52,  4.74s/it]DEBUG:sam2_masking:  Frame 178: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 178: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 178: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 178: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 178: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 178: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 178: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 178: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  95%|█████████▍| 179/189 [11:45<00:46,  4.68s/it]DEBUG:sam2_masking:  Frame 179: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 179: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 179: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 179: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 179: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 179: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 179: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 179: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  95%|█████████▌| 180/189 [11:49<00:41,  4.66s/it]DEBUG:sam2_masking:  Frame 180: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 180: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 180: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 180: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 180: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 180: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 180: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 180: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  96%|█████████▌| 181/189 [11:54<00:36,  4.60s/it]DEBUG:sam2_masking:  Frame 181: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 181: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 181: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 181: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 181: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 181: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 181: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 181: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  96%|█████████▋| 182/189 [11:58<00:31,  4.52s/it]DEBUG:sam2_masking:  Frame 182: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 182: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 182: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 182: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 182: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 182: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 182: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 182: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  97%|█████████▋| 183/189 [12:02<00:26,  4.46s/it]DEBUG:sam2_masking:  Frame 183: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 183: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 183: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 183: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 183: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 183: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 183: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 183: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  97%|█████████▋| 184/189 [12:07<00:22,  4.44s/it]DEBUG:sam2_masking:  Frame 184: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 184: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 184: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 184: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 184: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 184: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 184: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 184: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  98%|█████████▊| 185/189 [12:11<00:17,  4.39s/it]DEBUG:sam2_masking:  Frame 185: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 185: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 185: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 185: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 185: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 185: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 185: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 185: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  98%|█████████▊| 186/189 [12:15<00:13,  4.37s/it]DEBUG:sam2_masking:  Frame 186: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 186: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 186: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 186: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 186: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 186: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 186: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 186: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  99%|█████████▉| 187/189 [12:19<00:08,  4.30s/it]DEBUG:sam2_masking:  Frame 187: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 187: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 187: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 187: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 187: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 187: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 187: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 187: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video:  99%|█████████▉| 188/189 [12:23<00:04,  4.20s/it]DEBUG:sam2_masking:  Frame 188: logits[0] type=<class 'torch.Tensor'>, shape=torch.Size([1, 4032, 3024])
+DEBUG:sam2_masking:  Frame 188: raw_mask shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 188: probs shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 188: Mask normalization - input shape=(1, 4032, 3024), dtype=uint8
+DEBUG:sam2_masking:  Frame 188: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 188: Mask normalization - input shape=(1, 4032, 3024), dtype=float32
+DEBUG:sam2_masking:  Frame 188: Squeezed mask from (1, 4032, 3024) to (4032, 3024)
+DEBUG:sam2_masking:  Frame 188: Normalized mask shape=(4032, 3024), conf shape=(4032, 3024)
+propagate in video: 100%|██████████| 189/189 [12:27<00:00,  4.16s/it]propagate in video: 100%|██████████| 189/189 [12:27<00:00,  3.96s/it]
+  Processing: 178/189 (94.2%) Q=0.49 SIFT=8     Processing: 179/189 (94.7%) Q=0.52 SIFT=6     Processing: 180/189 (95.2%) Q=0.53 SIFT=3     Processing: 181/189 (95.8%) Q=0.55 SIFT=6     Processing: 182/189 (96.3%) Q=0.55 SIFT=8     Processing: 183/189 (96.8%) Q=0.59 SIFT=3     Processing: 184/189 (97.4%) Q=0.57 SIFT=7     Processing: 185/189 (97.9%) Q=0.57 SIFT=2     Processing: 186/189 (98.4%) Q=0.53 SIFT=5     Processing: 187/189 (98.9%) Q=0.56 SIFT=4     Processing: 188/189 (99.5%) Q=0.60 SIFT=5     Processing: 189/189 (100.0%) Q=0.58 SIFT=6   
+
+INFO:sam2_masking:
+============================================================
+INFO:sam2_masking:============================================================
+PROCESSING COMPLETE
+INFO:sam2_masking:PROCESSING COMPLETE
+============================================================
+INFO:sam2_masking:============================================================
+  Total frames processed: 189
+INFO:sam2_masking:  Total frames processed: 189
+  Total time: 771.3s (0.25 fps)
+INFO:sam2_masking:  Total time: 771.3s (0.25 fps)
+  Average quality: 0.582
+INFO:sam2_masking:  Average quality: 0.582
+  Average SIFT features: 1
+INFO:sam2_masking:  Average SIFT features: 1
+  Flagged frames: 189
+INFO:sam2_masking:  Flagged frames: 189
+  Output directory: /home/hamza/3D_Torso_Project/3dgs_dataset
+INFO:sam2_masking:  Output directory: /home/hamza/3D_Torso_Project/3dgs_dataset
+============================================================
+INFO:sam2_masking:============================================================
+
+INFO:sam2_masking:
+Ready for COLMAP reconstruction.
+INFO:sam2_masking:Ready for COLMAP reconstruction.
+
+INFO:sam2_masking:

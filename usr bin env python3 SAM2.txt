@@ -1,0 +1,3751 @@
+#!/usr/bin/env python3
+"""
+SAM2 Human Body Masking Pipeline v7.3 - Fully Automated Production Release
+===========================================================================
+
+Production-grade preprocessing script for RGB-LiDAR 3D Upper Body Reconstruction.
+Designed for reliable integration with COLMAP and 3D Gaussian Splatting pipelines.
+
+Key Features in v7.3:
+- FULLY AUTOMATIC prompt initialization (no MediaPipe dependency)
+- Multiple fallback strategies for robust subject detection
+- Manual mode ONLY as fallback when automatic fails
+- Professional interactive GUI with proper scaling (if needed)
+- Complete batch automation support
+- Robust error handling
+
+Usage:
+    # Automatic mode (default) - no user interaction required
+    python sam2_masking_v7_final.py --input-images ./images --output-dir ./masks
+
+    # Force manual mode (not recommended for batch processing)
+    python sam2_masking_v7_final.py --input-images ./images --output-dir ./masks --prompt-mode manual
+
+Dataset Assumptions (for automatic mode):
+- Single human subject
+- Subject approximately centered in frame
+- Plain indoor background
+- One complete 360° rotation capture
+- Consistent camera throughout
+
+Version: 7.3.0 (Fully Automated Production)
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import gc
+import json
+import shutil
+import inspect
+import tempfile
+import logging
+import argparse
+import time
+import traceback
+import warnings
+from pathlib import Path
+from typing import (
+    List, Tuple, Optional, Dict, Any, Iterator,
+    Union, Callable, Set
+)
+from dataclasses import dataclass, field, asdict
+from collections import deque
+from enum import Enum, auto
+from contextlib import contextmanager
+import atexit
+
+# Core dependencies (mandatory)
+import numpy as np
+import cv2
+import torch
+
+# Suppress non-critical warnings
+warnings.filterwarnings('ignore', category=UserWarning)
+warnings.filterwarnings('ignore', category=FutureWarning)
+
+
+# =============================================================================
+# VERSION AND CONSTANTS
+# =============================================================================
+
+__version__ = "7.3.0"
+
+# Quality thresholds
+QUALITY_EXCELLENT = 0.85
+QUALITY_GOOD = 0.70
+QUALITY_ACCEPTABLE = 0.55
+QUALITY_POOR = 0.40
+
+# Feature thresholds
+DEFAULT_MIN_SIFT_FEATURES = 50
+DEFAULT_TARGET_FEATURE_RETENTION = 0.70
+DEFAULT_CRITICAL_FEATURE_RETENTION = 0.40
+
+# Temporal consistency
+DEFAULT_EMA_ALPHA = 0.3
+DEFAULT_DRIFT_THRESHOLD = 0.08
+DEFAULT_FLICKER_IOU_THRESHOLD = 0.85
+
+# Component selection weights
+COMPONENT_WEIGHT_IOU = 0.20
+COMPONENT_WEIGHT_CENTROID = 0.15
+COMPONENT_WEIGHT_AREA = 0.15
+COMPONENT_WEIGHT_ASPECT = 0.10
+COMPONENT_WEIGHT_SOLIDITY = 0.10
+COMPONENT_WEIGHT_BBOX = 0.10
+COMPONENT_WEIGHT_FLOW = 0.20
+
+# Recovery limits
+DEFAULT_MAX_RECOVERY_ATTEMPTS = 3
+
+# Supported formats
+SUPPORTED_IMAGE_FORMATS = {'.jpg', '.jpeg', '.png', '.bmp', '.tiff', '.tif', '.webp'}
+SUPPORTED_LIDAR_FORMATS = {'.ply', '.pcd', '.npz', '.npy'}
+
+# GUI Constants
+DEFAULT_DISPLAY_WIDTH = 1280
+DEFAULT_DISPLAY_HEIGHT = 900
+MIN_CLICK_DISTANCE = 15  # Minimum pixels between clicks to avoid duplicates
+CLICK_DEBOUNCE_MS = 200  # Minimum milliseconds between clicks
+
+# Automatic Prompt Constants
+AUTO_MIN_FOREGROUND_POINTS = 3
+AUTO_MIN_BACKGROUND_POINTS = 2
+AUTO_SUBJECT_MIN_AREA_RATIO = 0.02  # Subject should be at least 2% of image
+AUTO_SUBJECT_MAX_AREA_RATIO = 0.70  # Subject should be at most 70% of image
+
+# Robust Detection Constants
+DETECTION_MIN_AREA_RATIO = 0.02      # Minimum component area (2% of image)
+DETECTION_MAX_AREA_RATIO = 0.70      # Maximum component area (70% of image)
+DETECTION_MAX_WIDTH_RATIO = 0.90     # Reject if width > 90% of image
+DETECTION_MAX_HEIGHT_RATIO = 0.95    # Reject if height > 95% of image
+DETECTION_BORDER_MARGIN = 5          # Pixels from border to consider "touching"
+
+# Component Scoring Weights
+SCORE_WEIGHT_CENTER = 0.30           # Center prior weight
+SCORE_WEIGHT_AREA = 0.25             # Normalized area weight
+SCORE_WEIGHT_SOLIDITY = 0.15         # Solidity weight
+SCORE_WEIGHT_ASPECT = 0.10           # Aspect ratio weight
+SCORE_WEIGHT_FILL = 0.10             # Bounding box fill ratio weight
+SCORE_WEIGHT_COMPACTNESS = 0.10      # Compactness weight
+
+# Human body expected aspect ratio range (height/width)
+HUMAN_ASPECT_MIN = 1.5               # Minimum expected aspect ratio
+HUMAN_ASPECT_MAX = 4.0               # Maximum expected aspect ratio
+HUMAN_ASPECT_IDEAL = 2.5             # Ideal aspect ratio for standing human
+
+
+# =============================================================================
+# OPTIONAL DEPENDENCY MANAGEMENT
+# =============================================================================
+
+class OptionalDependency:
+    """Lazy loader for optional dependencies."""
+
+    _psutil = None
+    _psutil_available = None
+
+    @classmethod
+    def get_psutil(cls):
+        if cls._psutil_available is None:
+            try:
+                import psutil
+                cls._psutil = psutil
+                cls._psutil_available = True
+            except ImportError:
+                cls._psutil_available = False
+        return cls._psutil if cls._psutil_available else None
+
+    @classmethod
+    def is_psutil_available(cls) -> bool:
+        cls.get_psutil()
+        return cls._psutil_available
+
+
+# =============================================================================
+# ENUMS
+# =============================================================================
+
+class MorphologyLevel(Enum):
+    NONE = 0
+    MINIMAL = 1
+    LIGHT = 2
+    MODERATE = 3
+    AGGRESSIVE = 4
+
+    @classmethod
+    def from_score(cls, score: float) -> 'MorphologyLevel':
+        if score >= 0.9:
+            return cls.AGGRESSIVE
+        elif score >= 0.75:
+            return cls.MODERATE
+        elif score >= 0.6:
+            return cls.LIGHT
+        elif score >= 0.4:
+            return cls.MINIMAL
+        else:
+            return cls.NONE
+
+
+class CameraMotionType(Enum):
+    UNKNOWN = 0
+    STATIC = 1
+    PAN = 2
+    ROTATION = 3
+    ZOOM = 4
+    COMPLEX = 5
+
+
+class RecoveryAction(Enum):
+    NONE = 0
+    REDUCE_MORPHOLOGY = 1
+    USE_PREVIOUS_MASK = 2
+    USE_FLOW_PREDICTION = 3
+    TEMPORAL_INTERPOLATE = 4
+    REQUEST_KEYFRAME = 5
+
+
+class PromptMode(Enum):
+    AUTO = "auto"
+    MANUAL = "manual"
+
+
+class AutoInitStrategy(Enum):
+    """Strategies for automatic prompt initialization."""
+    SALIENCY = "saliency"
+    EDGE_DENSITY = "edge_density"
+    GRABCUT = "grabcut"
+    ADAPTIVE_THRESHOLD = "adaptive_threshold"
+    CENTER_HEURISTIC = "center_heuristic"
+
+
+# =============================================================================
+# CONFIGURATION
+# =============================================================================
+
+@dataclass
+class Config:
+    """Runtime configuration with all parameters."""
+    # Input/Output paths
+    input_image_dir: Path = field(default_factory=lambda: Path("./images"))
+    output_dir: Path = field(default_factory=lambda: Path("./masks"))
+
+    # SAM2 configuration
+    sam2_repo_path: Path = field(default_factory=lambda: Path.home() / "3D_Torso_Project" / "sam2")
+    sam2_checkpoint: Optional[Path] = None
+    sam2_config_name: Optional[str] = None
+
+    # Device settings
+    device: str = field(default_factory=lambda: "cuda" if torch.cuda.is_available() else "cpu")
+    offload_to_cpu: bool = False
+    gpu_memory_threshold: float = 0.85
+
+    # Keyframe settings
+    max_keyframe_interval: int = 40
+    min_keyframe_interval: int = 10
+
+    # Output options
+    save_rgba: bool = False
+    save_npz: bool = False
+    enable_visualization: bool = False
+
+    # Temporal settings
+    temporal_window_size: int = 5
+    ema_alpha: float = DEFAULT_EMA_ALPHA
+
+    # Feature preservation
+    enable_feature_preservation: bool = True
+    min_sift_features: int = DEFAULT_MIN_SIFT_FEATURES
+    target_feature_retention: float = DEFAULT_TARGET_FEATURE_RETENTION
+
+    # Processing toggles
+    enable_edge_refinement: bool = True
+    enable_confidence_morphology: bool = True
+    enable_pose_validation: bool = True
+
+    # Upper body settings
+    upper_body_only: bool = False
+    torso_weight: float = 1.5
+
+    # Recovery settings
+    enable_auto_recovery: bool = True
+    max_recovery_attempts: int = DEFAULT_MAX_RECOVERY_ATTEMPTS
+
+    # Camera motion settings
+    enable_camera_motion: bool = False
+    enable_motion_compensation: bool = True
+
+    # Optical flow settings
+    enable_optical_flow: bool = False
+    enable_flow_guided_selection: bool = True
+
+    # Quality estimation
+    enable_quality_estimation: bool = False
+
+    # LiDAR settings (optional)
+    lidar_dir: Optional[Path] = None
+    lidar_calibration_file: Optional[Path] = None
+    enable_lidar_validation: bool = True
+
+    # Optimization settings
+    num_optimization_passes: int = 1
+    enable_auto_tuning: bool = False
+
+    # Prompt mode - AUTO is the TRUE default
+    prompt_mode: PromptMode = PromptMode.AUTO
+
+    # Display settings for manual fallback
+    display_max_width: int = DEFAULT_DISPLAY_WIDTH
+    display_max_height: int = DEFAULT_DISPLAY_HEIGHT
+
+    def validate(self) -> List[str]:
+        errors = []
+        if not self.input_image_dir.exists():
+            errors.append(f"Input image directory does not exist: {self.input_image_dir}")
+        elif not self.input_image_dir.is_dir():
+            errors.append(f"Input path is not a directory: {self.input_image_dir}")
+        if not self.sam2_repo_path.exists():
+            errors.append(f"SAM2 repository not found: {self.sam2_repo_path}")
+        if self.sam2_checkpoint and not self.sam2_checkpoint.exists():
+            errors.append(f"SAM2 checkpoint not found: {self.sam2_checkpoint}")
+        if self.lidar_dir and not self.lidar_dir.exists():
+            errors.append(f"LiDAR directory not found: {self.lidar_dir}")
+        if not 0.0 < self.gpu_memory_threshold <= 1.0:
+            errors.append(f"GPU memory threshold must be in (0, 1]: {self.gpu_memory_threshold}")
+        return errors
+
+    def to_dict(self) -> Dict[str, Any]:
+        result = {}
+        for key, value in asdict(self).items():
+            if isinstance(value, Path):
+                result[key] = str(value)
+            elif isinstance(value, Enum):
+                result[key] = value.value
+            else:
+                result[key] = value
+        return result
+
+
+# =============================================================================
+# LOGGING SETUP
+# =============================================================================
+
+class PipelineLogger:
+    """Centralized logging with file and console output."""
+
+    def __init__(self, output_dir: Path, name: str = "sam2_masking"):
+        self.output_dir = output_dir
+        self.name = name
+        self.logger: Optional[logging.Logger] = None
+        self.log_file: Optional[Path] = None
+
+    def setup(self) -> logging.Logger:
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+        self.log_file = self.output_dir / "masking.log"
+
+        self.logger = logging.getLogger(self.name)
+        self.logger.setLevel(logging.DEBUG)
+        self.logger.handlers = []
+
+        fh = logging.FileHandler(self.log_file, mode="w", encoding="utf-8")
+        fh.setLevel(logging.DEBUG)
+        fh.setFormatter(logging.Formatter(
+            "%(asctime)s | %(levelname)-8s | %(message)s",
+            datefmt="%Y-%m-%d %H:%M:%S"
+        ))
+        self.logger.addHandler(fh)
+
+        ch = logging.StreamHandler(sys.stdout)
+        ch.setLevel(logging.INFO)
+        ch.setFormatter(logging.Formatter("%(message)s"))
+        self.logger.addHandler(ch)
+
+        return self.logger
+
+    def log_config(self, cfg: Config) -> None:
+        if self.logger is None:
+            return
+        self.logger.info("=" * 70)
+        self.logger.info(f"SAM2 Human Body Masking Pipeline v{__version__}")
+        self.logger.info("=" * 70)
+        self.logger.info("")
+        self.logger.info("RUNTIME CONFIGURATION:")
+        self.logger.info("-" * 40)
+        for key, value in cfg.to_dict().items():
+            self.logger.info(f"  {key}: {value}")
+        self.logger.info("-" * 40)
+
+    def log_system_info(self) -> None:
+        if self.logger is None:
+            return
+        self.logger.info("SYSTEM INFORMATION:")
+        self.logger.info("-" * 40)
+        self.logger.info(f"  Python: {sys.version.split()[0]}")
+        self.logger.info(f"  NumPy: {np.__version__}")
+        self.logger.info(f"  OpenCV: {cv2.__version__}")
+        self.logger.info(f"  PyTorch: {torch.__version__}")
+        self.logger.info(f"  CUDA available: {torch.cuda.is_available()}")
+        if torch.cuda.is_available():
+            self.logger.info(f"  CUDA device: {torch.cuda.get_device_name(0)}")
+        self.logger.info(f"  psutil available: {OptionalDependency.is_psutil_available()}")
+        self.logger.info("-" * 40)
+
+
+# =============================================================================
+# MEMORY UTILITIES
+# =============================================================================
+
+class MemoryManager:
+    def __init__(self, gpu_threshold: float = 0.85, logger: Optional[logging.Logger] = None):
+        self.gpu_threshold = gpu_threshold
+        self.logger = logger
+
+    def get_gpu_memory_mb(self) -> float:
+        if not torch.cuda.is_available():
+            return 0.0
+        return torch.cuda.memory_allocated() / (1024 * 1024)
+
+    def get_gpu_memory_ratio(self) -> float:
+        if not torch.cuda.is_available():
+            return 0.0
+        allocated = torch.cuda.memory_allocated()
+        total = torch.cuda.get_device_properties(0).total_memory
+        return allocated / total if total > 0 else 0.0
+
+    def get_system_memory_mb(self) -> float:
+        psutil = OptionalDependency.get_psutil()
+        if psutil is None:
+            return 0.0
+        try:
+            return psutil.Process(os.getpid()).memory_info().rss / (1024 * 1024)
+        except Exception:
+            return 0.0
+
+    def maybe_clear_cache(self) -> bool:
+        if not torch.cuda.is_available():
+            return False
+        if self.get_gpu_memory_ratio() > self.gpu_threshold:
+            torch.cuda.empty_cache()
+            gc.collect()
+            return True
+        return False
+
+    def force_clear(self) -> None:
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+
+# =============================================================================
+# IMAGE UTILITIES
+# =============================================================================
+
+class ImageLoader:
+    def __init__(self, logger: Optional[logging.Logger] = None):
+        self.logger = logger
+
+    def get_sorted_images(self, image_dir: Path) -> List[Path]:
+        if not image_dir.exists():
+            return []
+        all_files = sorted(image_dir.iterdir())
+        return [p for p in all_files if p.is_file() and p.suffix.lower() in SUPPORTED_IMAGE_FORMATS]
+
+    def validate_images(self, images: List[Path]) -> Tuple[List[Path], List[Tuple[Path, str]]]:
+        valid, invalid = [], []
+        for path in images:
+            try:
+                img = cv2.imread(str(path), cv2.IMREAD_COLOR)
+                if img is None or img.size == 0:
+                    invalid.append((path, "Cannot read or empty"))
+                else:
+                    valid.append(path)
+            except Exception as e:
+                invalid.append((path, str(e)))
+        return valid, invalid
+
+    def load_bgr(self, path: Path) -> Optional[np.ndarray]:
+        try:
+            img = cv2.imread(str(path), cv2.IMREAD_COLOR)
+            return img if img is not None and img.size > 0 else None
+        except Exception:
+            return None
+
+    def load_rgb(self, path: Path) -> Optional[np.ndarray]:
+        bgr = self.load_bgr(path)
+        return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB) if bgr is not None else None
+
+
+# =============================================================================
+# OUTPUT MANAGER
+# =============================================================================
+
+class OutputManager:
+    def __init__(self, output_dir: Path, logger: Optional[logging.Logger] = None):
+        self.output_dir = output_dir
+        self.logger = logger
+        self.mask_dir: Optional[Path] = None
+        self.masked_dir: Optional[Path] = None
+        self.rgba_dir: Optional[Path] = None
+        self.npz_dir: Optional[Path] = None
+        self.meta_dir: Optional[Path] = None
+        self.debug_dir: Optional[Path] = None
+        self._write_errors: List[Tuple[Path, str]] = []
+
+    def setup_directories(self, cfg: Config) -> None:
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+        self.mask_dir = self.output_dir / "masks"
+        self.masked_dir = self.output_dir / "masked_images"
+        self.meta_dir = self.output_dir / "metadata"
+        self.mask_dir.mkdir(exist_ok=True)
+        self.masked_dir.mkdir(exist_ok=True)
+        self.meta_dir.mkdir(exist_ok=True)
+        if cfg.save_rgba:
+            self.rgba_dir = self.output_dir / "masks_rgba"
+            self.rgba_dir.mkdir(exist_ok=True)
+        if cfg.save_npz:
+            self.npz_dir = self.output_dir / "masks_npz"
+            self.npz_dir.mkdir(exist_ok=True)
+        if cfg.enable_visualization:
+            self.debug_dir = self.output_dir / "debug_visualizations"
+            self.debug_dir.mkdir(exist_ok=True)
+
+    def save_mask(self, mask: np.ndarray, filename: str) -> bool:
+        if self.mask_dir is None:
+            return False
+        path = self.mask_dir / f"{filename}.png"
+        try:
+            return cv2.imwrite(str(path), mask)
+        except Exception as e:
+            self._write_errors.append((path, str(e)))
+            return False
+
+    def save_masked_image(self, bgr: np.ndarray, mask: np.ndarray, original_name: str) -> bool:
+        if self.masked_dir is None:
+            return False
+        path = self.masked_dir / original_name
+        try:
+            masked = bgr.copy()
+            masked[mask < 128] = 0
+            return cv2.imwrite(str(path), masked)
+        except Exception as e:
+            self._write_errors.append((path, str(e)))
+            return False
+
+    def save_rgba(self, bgr: np.ndarray, mask: np.ndarray, filename: str) -> bool:
+        if self.rgba_dir is None:
+            return False
+        path = self.rgba_dir / f"{filename}.png"
+        try:
+            bgra = cv2.cvtColor(bgr, cv2.COLOR_BGR2BGRA)
+            bgra[:, :, 3] = mask
+            return cv2.imwrite(str(path), bgra)
+        except Exception as e:
+            self._write_errors.append((path, str(e)))
+            return False
+
+    def save_npz(self, mask: np.ndarray, filename: str) -> bool:
+        if self.npz_dir is None:
+            return False
+        path = self.npz_dir / f"{filename}.npz"
+        try:
+            np.savez_compressed(str(path), mask=(mask > 127).astype(bool))
+            return True
+        except Exception as e:
+            self._write_errors.append((path, str(e)))
+            return False
+
+    def save_metadata(self, data: Dict[str, Any], filename: str) -> bool:
+        if self.meta_dir is None:
+            return False
+        path = self.meta_dir / f"{filename}.json"
+        try:
+            clean = self._convert_for_json(data)
+            with open(path, 'w') as f:
+                json.dump(clean, f, indent=2)
+            return True
+        except Exception as e:
+            self._write_errors.append((path, str(e)))
+            return False
+
+    def save_debug_visualization(self, image: np.ndarray, filename: str) -> bool:
+        if self.debug_dir is None:
+            return False
+        path = self.debug_dir / f"{filename}_debug.jpg"
+        try:
+            return cv2.imwrite(str(path), image, [cv2.IMWRITE_JPEG_QUALITY, 90])
+        except Exception:
+            return False
+
+    def save_manifest(self, manifest: Dict[str, Any]) -> bool:
+        path = self.output_dir / "quality_manifest.json"
+        try:
+            clean = self._convert_for_json(manifest)
+            with open(path, 'w') as f:
+                json.dump(clean, f, indent=2)
+            return True
+        except Exception as e:
+            self._write_errors.append((path, str(e)))
+            return False
+
+    def get_write_errors(self) -> List[Tuple[Path, str]]:
+        return self._write_errors.copy()
+
+    def _convert_for_json(self, obj: Any) -> Any:
+        if isinstance(obj, np.ndarray):
+            return obj.tolist()
+        elif isinstance(obj, (np.integer, np.int64, np.int32)):
+            return int(obj)
+        elif isinstance(obj, (np.floating, np.float64, np.float32)):
+            return float(obj)
+        elif isinstance(obj, np.bool_):
+            return bool(obj)
+        elif isinstance(obj, dict):
+            return {k: self._convert_for_json(v) for k, v in obj.items()}
+        elif isinstance(obj, (list, tuple)):
+            return [self._convert_for_json(v) for v in obj]
+        elif isinstance(obj, Path):
+            return str(obj)
+        elif isinstance(obj, Enum):
+            return obj.name
+        return obj
+
+
+# =============================================================================
+# DATA STRUCTURES
+# =============================================================================
+
+@dataclass
+class TemporalState:
+    mask: Optional[np.ndarray] = None
+    centroid: Optional[Tuple[float, float]] = None
+    area: Optional[float] = None
+    bbox: Optional[Tuple[int, int, int, int]] = None
+    aspect_ratio: Optional[float] = None
+    confidence_mean: Optional[float] = None
+    feature_count: Optional[int] = None
+
+
+@dataclass
+class FrameDiagnostics:
+    frame_index: int = 0
+    filename: str = ""
+    processing_time_ms: float = 0.0
+    gpu_memory_mb: float = 0.0
+    system_memory_mb: float = 0.0
+    area_ratio: float = 0.0
+    centroid: Optional[Tuple[float, float]] = None
+    bbox: Optional[Tuple[int, int, int, int]] = None
+    aspect_ratio: float = 1.0
+    solidity: float = 0.8
+    iou_with_previous: Optional[float] = None
+    centroid_drift: float = 0.0
+    area_change: float = 0.0
+    temporal_stability: float = 1.0
+    drift_detected: bool = False
+    flicker_detected: bool = False
+    sift_before: int = 0
+    sift_after: int = 0
+    sift_retention: float = 1.0
+    combined_retention: float = 1.0
+    confidence_mean: float = 0.5
+    confidence_min: float = 0.0
+    confidence_std: float = 0.0
+    pose_detected: bool = False
+    pose_valid: bool = True
+    morphology_level: str = "NONE"
+    edge_refinement_applied: bool = False
+    recovery_attempts: int = 0
+    recovery_action: str = "NONE"
+    quality_score: float = 0.5
+    reconstruction_score: float = 0.5
+    is_valid: bool = True
+    validation_errors: List[str] = field(default_factory=list)
+    flags: List[str] = field(default_factory=list)
+
+
+@dataclass
+class AutoPromptResult:
+    """Result of automatic prompt generation."""
+    success: bool
+    points: np.ndarray
+    labels: np.ndarray
+    strategy_used: str
+    confidence: float
+    bbox: Optional[Tuple[int, int, int, int]] = None
+    message: str = ""
+
+
+# =============================================================================
+# SAM2 API COMPATIBILITY LAYER
+# =============================================================================
+
+class SAM2APIWrapper:
+    """
+    Compatibility wrapper for different SAM2 API versions.
+
+    Supports:
+    - sam2 (original release)
+    - sam2.1 (updated API)
+    - Various method naming conventions
+    """
+
+    # Known method names for adding prompts
+    ADD_POINTS_METHODS = [
+        'add_new_points_or_box',      # Newer API
+        'add_new_points_or_boxes',    # Some versions
+        'add_new_points',             # Alternative
+        'add_points',                 # Simpler API
+    ]
+
+    # Known method names for propagation
+    PROPAGATE_METHODS = [
+        'propagate_in_video',
+        'propagate',
+        'track',
+    ]
+
+    def __init__(self, predictor: Any, logger: logging.Logger):
+        self.predictor = predictor
+        self.logger = logger
+        self._add_points_method: Optional[Callable] = None
+        self._propagate_method: Optional[Callable] = None
+        self._api_version = "unknown"
+        self._detect_api()
+
+    def _detect_api(self) -> None:
+        """Detect which API methods are available."""
+        # Find add points method
+        for method_name in self.ADD_POINTS_METHODS:
+            if hasattr(self.predictor, method_name):
+                self._add_points_method = getattr(self.predictor, method_name)
+                self.logger.debug(f"SAM2 API: Found add points method '{method_name}'")
+                break
+
+        # Find propagate method
+        for method_name in self.PROPAGATE_METHODS:
+            if hasattr(self.predictor, method_name):
+                self._propagate_method = getattr(self.predictor, method_name)
+                self.logger.debug(f"SAM2 API: Found propagate method '{method_name}'")
+                break
+
+        # Determine API version
+        if hasattr(self.predictor, '__version__'):
+            self._api_version = str(self.predictor.__version__)
+        elif 'sam2.1' in str(type(self.predictor).__module__):
+            self._api_version = "2.1"
+        else:
+            self._api_version = "2.0"
+
+        self.logger.info(f"SAM2 API version detected: {self._api_version}")
+
+        if self._add_points_method is None:
+            available = [m for m in dir(self.predictor) if not m.startswith('_')]
+            self.logger.error(f"No compatible add_points method found!")
+            self.logger.error(f"Available methods: {available}")
+            raise RuntimeError(
+                f"SAM2 API incompatibility: No add_points method found. "
+                f"Expected one of: {self.ADD_POINTS_METHODS}. "
+                f"Available: {available}"
+            )
+
+        if self._propagate_method is None:
+            available = [m for m in dir(self.predictor) if not m.startswith('_')]
+            self.logger.error(f"No compatible propagate method found!")
+            raise RuntimeError(
+                f"SAM2 API incompatibility: No propagate method found. "
+                f"Expected one of: {self.PROPAGATE_METHODS}."
+            )
+
+    def add_points(
+        self,
+        inference_state: Any,
+        frame_idx: int,
+        obj_id: int,
+        points: np.ndarray,
+        labels: np.ndarray,
+        box: Optional[np.ndarray] = None
+    ) -> Any:
+        """Add prompt points using the detected API method."""
+        sig = inspect.signature(self._add_points_method)
+        params = sig.parameters
+
+        # Build kwargs based on available parameters
+        kwargs = {}
+
+        if 'inference_state' in params:
+            kwargs['inference_state'] = inference_state
+
+        if 'frame_idx' in params:
+            kwargs['frame_idx'] = frame_idx
+
+        if 'obj_id' in params:
+            kwargs['obj_id'] = obj_id
+
+        if 'points' in params:
+            kwargs['points'] = points
+
+        if 'labels' in params:
+            kwargs['labels'] = labels
+
+        if 'box' in params and box is not None:
+            kwargs['box'] = box
+
+        if 'clear_old_points' in params:
+            kwargs['clear_old_points'] = False
+
+        # Handle alternative parameter names
+        if 'point_coords' in params and 'points' not in params:
+            kwargs['point_coords'] = points
+
+        if 'point_labels' in params and 'labels' not in params:
+            kwargs['point_labels'] = labels
+
+        try:
+            return self._add_points_method(**kwargs)
+        except TypeError as e:
+            # Try positional arguments as fallback
+            self.logger.warning(f"Kwargs failed, trying positional: {e}")
+            try:
+                return self._add_points_method(
+                    inference_state, frame_idx, obj_id, points, labels
+                )
+            except Exception as e2:
+                raise RuntimeError(f"Failed to add points: {e2}")
+
+    def propagate(
+        self,
+        inference_state: Any,
+        start_frame: int = 0,
+        max_frames: Optional[int] = None
+    ) -> Iterator[Tuple[int, Any, Any]]:
+        """Propagate masks using the detected API method."""
+        sig = inspect.signature(self._propagate_method)
+        params = sig.parameters
+
+        kwargs = {}
+
+        if 'inference_state' in params:
+            kwargs['inference_state'] = inference_state
+
+        if 'start_frame_idx' in params:
+            kwargs['start_frame_idx'] = start_frame
+
+        if 'max_frame_num_to_track' in params and max_frames is not None:
+            kwargs['max_frame_num_to_track'] = max_frames
+
+        # Alternative parameter names
+        if 'start_frame' in params and 'start_frame_idx' not in params:
+            kwargs['start_frame'] = start_frame
+
+        if 'num_frames' in params and 'max_frame_num_to_track' not in params:
+            if max_frames is not None:
+                kwargs['num_frames'] = max_frames
+
+        try:
+            for item in self._propagate_method(**kwargs):
+                if len(item) == 3:
+                    yield item
+                elif len(item) == 2:
+                    yield (None, item[0], item[1])
+                else:
+                    self.logger.warning(f"Unexpected propagate output: {len(item)} items")
+                    yield (None, item[0] if len(item) > 0 else None, item[1] if len(item) > 1 else None)
+        except TypeError as e:
+            self.logger.warning(f"Propagate kwargs failed, trying minimal: {e}")
+            for item in self._propagate_method(inference_state):
+                if len(item) == 3:
+                    yield item
+                elif len(item) == 2:
+                    yield (None, item[0], item[1])
+
+
+# =============================================================================
+# SAM2 VIDEO PREDICTOR
+# =============================================================================
+
+class SAM2VideoPredictor:
+    """SAM2 video predictor with API compatibility."""
+
+    def __init__(self, cfg: Config, logger: logging.Logger):
+        self.cfg = cfg
+        self.logger = logger
+        self.predictor = None
+        self.api_wrapper: Optional[SAM2APIWrapper] = None
+        self.inference_state = None
+        self.obj_id = 1
+        self._load()
+
+    def _load(self) -> None:
+        """Load SAM2 model."""
+        sam2_path = str(self.cfg.sam2_repo_path)
+        if sam2_path not in sys.path:
+            sys.path.insert(0, sam2_path)
+
+        # Try different import patterns
+        build_func = None
+
+        try:
+            from sam2.build_sam import build_sam2_video_predictor
+            build_func = build_sam2_video_predictor
+        except ImportError:
+            pass
+
+        if build_func is None:
+            try:
+                from segment_anything_2.build_sam import build_sam2_video_predictor
+                build_func = build_sam2_video_predictor
+            except ImportError:
+                pass
+
+        if build_func is None:
+            raise RuntimeError(
+                f"Failed to import SAM2. Ensure SAM2 is installed at {self.cfg.sam2_repo_path}. "
+                f"Tried: sam2.build_sam, segment_anything_2.build_sam"
+            )
+
+        # Find checkpoint
+        candidates = []
+        if self.cfg.sam2_checkpoint and self.cfg.sam2_config_name:
+            candidates.append((self.cfg.sam2_checkpoint, self.cfg.sam2_config_name))
+
+        checkpoints_dir = self.cfg.sam2_repo_path / "checkpoints"
+        candidates.extend([
+            (checkpoints_dir / "sam2.1_hiera_large.pt", "configs/sam2.1/sam2.1_hiera_l.yaml"),
+            (checkpoints_dir / "sam2_hiera_large.pt", "sam2_hiera_l.yaml"),
+            (checkpoints_dir / "sam2.1_hiera_base_plus.pt", "configs/sam2.1/sam2.1_hiera_b+.yaml"),
+            (checkpoints_dir / "sam2_hiera_base_plus.pt", "sam2_hiera_b+.yaml"),
+            (checkpoints_dir / "sam2.1_hiera_small.pt", "configs/sam2.1/sam2.1_hiera_s.yaml"),
+            (checkpoints_dir / "sam2_hiera_small.pt", "sam2_hiera_s.yaml"),
+        ])
+
+        last_error = None
+        for ckpt, conf in candidates:
+            if ckpt is None or conf is None:
+                continue
+            ckpt = Path(ckpt)
+            if not ckpt.exists():
+                continue
+
+            try:
+                self.logger.info(f"Loading SAM2: {ckpt.name}")
+                self.predictor = build_func(str(conf), str(ckpt), device=self.cfg.device)
+                self.api_wrapper = SAM2APIWrapper(self.predictor, self.logger)
+                self.logger.info("SAM2 loaded successfully")
+                return
+            except Exception as e:
+                last_error = e
+                self.logger.warning(f"Failed to load {ckpt}: {e}")
+
+        raise RuntimeError(f"No SAM2 checkpoint found. Last error: {last_error}")
+
+    def init_video(self, frame_dir: Path) -> None:
+        """Initialize video state."""
+        if hasattr(self.predictor, 'init_state'):
+            sig = inspect.signature(self.predictor.init_state)
+            kwargs = {'video_path': str(frame_dir)}
+            if 'offload_video_to_cpu' in sig.parameters:
+                kwargs['offload_video_to_cpu'] = self.cfg.offload_to_cpu
+            self.inference_state = self.predictor.init_state(**kwargs)
+        else:
+            self.inference_state = self.predictor.init_state(video_path=str(frame_dir))
+
+    def add_points(self, frame_idx: int, points: np.ndarray, labels: np.ndarray) -> None:
+        """Add prompt points."""
+        self.api_wrapper.add_points(
+            self.inference_state, frame_idx, self.obj_id, points, labels
+        )
+
+    def add_box(self, frame_idx: int, box: np.ndarray) -> None:
+        """Add bounding box prompt."""
+        # Create dummy points at box corners
+        x1, y1, x2, y2 = box
+        points = np.array([[x1, y1], [x2, y2]], dtype=np.float32)
+        labels = np.array([2, 3], dtype=np.int32)  # Box corner labels
+
+        self.api_wrapper.add_points(
+            self.inference_state, frame_idx, self.obj_id,
+            points, labels, box=box
+        )
+
+    def propagate(self, start: int = 0, max_frames: Optional[int] = None) -> Iterator[Tuple[int, Any, Any]]:
+        """Propagate masks."""
+        return self.api_wrapper.propagate(self.inference_state, start, max_frames)
+
+    def reset(self) -> None:
+        """Reset state."""
+        if self.predictor and self.inference_state:
+            try:
+                if hasattr(self.predictor, 'reset_state'):
+                    self.predictor.reset_state(self.inference_state)
+            except Exception:
+                pass
+
+
+# =============================================================================
+# AUTOMATIC PROMPT GENERATOR - ROBUST MULTI-STRATEGY DETECTION
+# =============================================================================
+
+@dataclass
+class ComponentCandidate:
+    """Represents a candidate connected component for subject detection."""
+    label: int
+    contour: np.ndarray
+    bbox: Tuple[int, int, int, int]  # x1, y1, x2, y2
+    area: float
+    area_ratio: float
+    centroid: Tuple[float, float]
+    center_distance: float  # Normalized distance from image center
+    solidity: float
+    aspect_ratio: float  # height / width
+    bbox_fill_ratio: float  # contour area / bbox area
+    compactness: float
+    touches_border: bool
+    score: float = 0.0
+    rejection_reason: Optional[str] = None
+
+
+@dataclass 
+class DetectorResult:
+    """Result from a single detection strategy."""
+    strategy: str
+    success: bool
+    bbox: Optional[Tuple[int, int, int, int]]
+    confidence: float
+    centroid: Optional[Tuple[float, float]]
+    area_ratio: float
+    message: str
+    binary_mask: Optional[np.ndarray] = None
+    selected_component: Optional[ComponentCandidate] = None
+
+
+class RobustSubjectDetector:
+    """
+    Robust subject detection using edge-based analysis with component scoring.
+    
+    Implements the full detection pipeline:
+    1. Gaussian Blur
+    2. Adaptive Canny Edge Detection
+    3. Morphological Closing
+    4. Flood Fill / Clear Border
+    5. Connected Component Analysis
+    6. Component Feature Extraction
+    7. Weighted Scoring
+    8. Best Component Selection
+    """
+    
+    def __init__(self, logger: logging.Logger, debug_dir: Optional[Path] = None):
+        self.logger = logger
+        self.debug_dir = debug_dir
+        self._debug_frame_idx = 0
+    
+    def set_debug_frame(self, idx: int) -> None:
+        """Set current frame index for debug output."""
+        self._debug_frame_idx = idx
+    
+    def detect(self, image_rgb: np.ndarray) -> DetectorResult:
+        """
+        Main detection entry point using edge-based analysis.
+        """
+        h, w = image_rgb.shape[:2]
+        self.logger.debug(f"    RobustDetector: Processing {w}x{h} image")
+        
+        # Step 1: Convert to grayscale and apply Gaussian blur
+        gray = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2GRAY)
+        blurred = cv2.GaussianBlur(gray, (5, 5), 1.5)
+        self._save_debug("gray", gray)
+        
+        # Step 2: Adaptive Canny edge detection
+        median_val = np.median(blurred)
+        lower = int(max(0, 0.5 * median_val))
+        upper = int(min(255, 1.5 * median_val))
+        edges = cv2.Canny(blurred, lower, upper)
+        self._save_debug("edges", edges)
+        
+        # Step 3: Morphological closing to connect edges
+        kernel_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))
+        closed = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, kernel_close)
+        
+        # Additional dilation to ensure connected regions
+        kernel_dilate = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+        dilated = cv2.dilate(closed, kernel_dilate, iterations=2)
+        self._save_debug("binary", dilated)
+        
+        # Step 4: Flood fill from corners to identify background
+        binary = self._clear_border_regions(dilated, h, w)
+        self._save_debug("border_removed", binary)
+        
+        # Step 5: Connected component analysis
+        num_labels, labels_img, stats, centroids = cv2.connectedComponentsWithStats(binary, 8)
+        self._save_debug_components("connected_components", labels_img, num_labels)
+        
+        if num_labels < 2:
+            return DetectorResult(
+                strategy="robust_edge",
+                success=False,
+                bbox=None,
+                confidence=0.0,
+                centroid=None,
+                area_ratio=0.0,
+                message="No components found after border removal"
+            )
+        
+        # Step 6: Extract and score candidate components
+        candidates = self._extract_candidates(labels_img, stats, centroids, h, w)
+        
+        if not candidates:
+            return DetectorResult(
+                strategy="robust_edge",
+                success=False,
+                bbox=None,
+                confidence=0.0,
+                centroid=None,
+                area_ratio=0.0,
+                message="All components rejected"
+            )
+        
+        # Step 7: Score all candidates
+        self._score_candidates(candidates, h, w)
+        self._save_debug_scores("candidate_scores", image_rgb, candidates)
+        
+        # Step 8: Select best component
+        candidates.sort(key=lambda c: c.score, reverse=True)
+        best = candidates[0]
+        
+        self._log_candidate_selection(candidates, best)
+        self._save_debug_selected("selected_component", image_rgb, best)
+        
+        # Validate final bounding box
+        if not self._validate_bbox(best.bbox, h, w):
+            return DetectorResult(
+                strategy="robust_edge",
+                success=False,
+                bbox=None,
+                confidence=0.0,
+                centroid=None,
+                area_ratio=0.0,
+                message=f"Best bbox failed validation: {best.bbox}"
+            )
+        
+        return DetectorResult(
+            strategy="robust_edge",
+            success=True,
+            bbox=best.bbox,
+            confidence=best.score,
+            centroid=best.centroid,
+            area_ratio=best.area_ratio,
+            message=f"Detected subject with score={best.score:.3f}",
+            binary_mask=binary,
+            selected_component=best
+        )
+    
+    def _clear_border_regions(self, binary: np.ndarray, h: int, w: int) -> np.ndarray:
+        """Remove all connected components touching the image border."""
+        # Create padded image for flood fill
+        padded = np.zeros((h + 2, w + 2), dtype=np.uint8)
+        
+        # Invert: we want to flood fill background (white becomes potential foreground)
+        inverted = cv2.bitwise_not(binary)
+        
+        # Flood fill from all border pixels
+        mask = np.zeros((h + 2, w + 2), dtype=np.uint8)
+        
+        # Fill from corners and edges
+        fill_points = [
+            (0, 0), (w-1, 0), (0, h-1), (w-1, h-1),  # Corners
+        ]
+        # Add edge midpoints
+        fill_points.extend([(w//2, 0), (w//2, h-1), (0, h//2), (w-1, h//2)])
+        
+        result = inverted.copy()
+        for px, py in fill_points:
+            if result[py, px] == 255:
+                cv2.floodFill(result, mask, (px, py), 0)
+        
+        # Additional: remove any component that touches border
+        num_labels, labels_img, stats, _ = cv2.connectedComponentsWithStats(result, 8)
+        
+        clean = np.zeros_like(result)
+        margin = DETECTION_BORDER_MARGIN
+        
+        for label in range(1, num_labels):
+            x = stats[label, cv2.CC_STAT_LEFT]
+            y = stats[label, cv2.CC_STAT_TOP]
+            bw = stats[label, cv2.CC_STAT_WIDTH]
+            bh = stats[label, cv2.CC_STAT_HEIGHT]
+            
+            # Check if touching any border
+            touches_left = x <= margin
+            touches_right = (x + bw) >= (w - margin)
+            touches_top = y <= margin
+            touches_bottom = (y + bh) >= (h - margin)
+            
+            if not (touches_left or touches_right or touches_top or touches_bottom):
+                clean[labels_img == label] = 255
+        
+        return clean
+    
+    def _extract_candidates(
+        self, 
+        labels_img: np.ndarray, 
+        stats: np.ndarray, 
+        centroids: np.ndarray,
+        h: int, 
+        w: int
+    ) -> List[ComponentCandidate]:
+        """Extract and filter candidate components."""
+        candidates = []
+        img_area = h * w
+        center_x, center_y = w / 2, h / 2
+        max_dist = np.sqrt(center_x**2 + center_y**2)
+        
+        num_labels = stats.shape[0]
+        
+        for label in range(1, num_labels):  # Skip background (0)
+            area = stats[label, cv2.CC_STAT_AREA]
+            area_ratio = area / img_area
+            
+            x = stats[label, cv2.CC_STAT_LEFT]
+            y = stats[label, cv2.CC_STAT_TOP]
+            bw = stats[label, cv2.CC_STAT_WIDTH]
+            bh = stats[label, cv2.CC_STAT_HEIGHT]
+            bbox = (x, y, x + bw, y + bh)
+            
+            cx, cy = centroids[label]
+            center_dist = np.sqrt((cx - center_x)**2 + (cy - center_y)**2) / max_dist
+            
+            # Extract contour for this component
+            component_mask = (labels_img == label).astype(np.uint8) * 255
+            contours, _ = cv2.findContours(component_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            
+            if not contours:
+                continue
+            
+            contour = max(contours, key=cv2.contourArea)
+            
+            # Compute features
+            hull = cv2.convexHull(contour)
+            hull_area = cv2.contourArea(hull)
+            solidity = area / hull_area if hull_area > 0 else 0
+            
+            aspect_ratio = bh / bw if bw > 0 else 0
+            bbox_area = bw * bh
+            bbox_fill = area / bbox_area if bbox_area > 0 else 0
+            
+            perimeter = cv2.arcLength(contour, True)
+            compactness = (4 * np.pi * area) / (perimeter * perimeter) if perimeter > 0 else 0
+            
+            # Check border touching
+            margin = DETECTION_BORDER_MARGIN
+            touches_border = (
+                x <= margin or 
+                y <= margin or 
+                (x + bw) >= (w - margin) or 
+                (y + bh) >= (h - margin)
+            )
+            
+            candidate = ComponentCandidate(
+                label=label,
+                contour=contour,
+                bbox=bbox,
+                area=area,
+                area_ratio=area_ratio,
+                centroid=(cx, cy),
+                center_distance=center_dist,
+                solidity=solidity,
+                aspect_ratio=aspect_ratio,
+                bbox_fill_ratio=bbox_fill,
+                compactness=compactness,
+                touches_border=touches_border
+            )
+            
+            # Apply rejection criteria
+            rejection = self._check_rejection(candidate, h, w)
+            if rejection:
+                candidate.rejection_reason = rejection
+                self.logger.debug(f"    Component {label} rejected: {rejection}")
+                continue
+            
+            candidates.append(candidate)
+        
+        return candidates
+    
+    def _check_rejection(self, c: ComponentCandidate, h: int, w: int) -> Optional[str]:
+        """Check if a component should be rejected."""
+        # Border touching
+        if c.touches_border:
+            return "touches_border"
+        
+        # Area too small
+        if c.area_ratio < DETECTION_MIN_AREA_RATIO:
+            return f"area_too_small ({c.area_ratio:.1%} < {DETECTION_MIN_AREA_RATIO:.1%})"
+        
+        # Area too large
+        if c.area_ratio > DETECTION_MAX_AREA_RATIO:
+            return f"area_too_large ({c.area_ratio:.1%} > {DETECTION_MAX_AREA_RATIO:.1%})"
+        
+        # Width too large
+        x1, y1, x2, y2 = c.bbox
+        width_ratio = (x2 - x1) / w
+        if width_ratio > DETECTION_MAX_WIDTH_RATIO:
+            return f"width_too_large ({width_ratio:.1%} > {DETECTION_MAX_WIDTH_RATIO:.1%})"
+        
+        # Height too large
+        height_ratio = (y2 - y1) / h
+        if height_ratio > DETECTION_MAX_HEIGHT_RATIO:
+            return f"height_too_large ({height_ratio:.1%} > {DETECTION_MAX_HEIGHT_RATIO:.1%})"
+        
+        return None
+    
+    def _score_candidates(self, candidates: List[ComponentCandidate], h: int, w: int) -> None:
+        """Compute weighted scores for all candidates."""
+        if not candidates:
+            return
+        
+        # Normalize features across candidates
+        areas = [c.area_ratio for c in candidates]
+        max_area = max(areas) if areas else 1
+        
+        for c in candidates:
+            # Center prior: exponential decay from center
+            center_score = np.exp(-3 * c.center_distance)
+            
+            # Area score: prefer larger (up to a point)
+            area_score = c.area_ratio / max_area if max_area > 0 else 0
+            
+            # Solidity score: prefer solid objects
+            solidity_score = c.solidity
+            
+            # Aspect ratio score: prefer human-like proportions
+            if HUMAN_ASPECT_MIN <= c.aspect_ratio <= HUMAN_ASPECT_MAX:
+                # Score based on distance from ideal
+                aspect_deviation = abs(c.aspect_ratio - HUMAN_ASPECT_IDEAL) / (HUMAN_ASPECT_MAX - HUMAN_ASPECT_MIN)
+                aspect_score = 1.0 - aspect_deviation
+            else:
+                aspect_score = 0.3  # Penalty for non-human aspect ratios
+            
+            # Bounding box fill score
+            fill_score = c.bbox_fill_ratio
+            
+            # Compactness score
+            compactness_score = min(1.0, c.compactness * 2)
+            
+            # Weighted combination
+            c.score = (
+                SCORE_WEIGHT_CENTER * center_score +
+                SCORE_WEIGHT_AREA * area_score +
+                SCORE_WEIGHT_SOLIDITY * solidity_score +
+                SCORE_WEIGHT_ASPECT * aspect_score +
+                SCORE_WEIGHT_FILL * fill_score +
+                SCORE_WEIGHT_COMPACTNESS * compactness_score
+            )
+            
+            self.logger.debug(
+                f"    Component {c.label}: score={c.score:.3f} "
+                f"(center={center_score:.2f}, area={area_score:.2f}, "
+                f"solid={solidity_score:.2f}, aspect={aspect_score:.2f})"
+            )
+    
+    def _validate_bbox(self, bbox: Tuple[int, int, int, int], h: int, w: int) -> bool:
+        """Final validation of bounding box before accepting."""
+        x1, y1, x2, y2 = bbox
+        bw, bh = x2 - x1, y2 - y1
+        
+        # Width check
+        if bw / w > DETECTION_MAX_WIDTH_RATIO:
+            self.logger.debug(f"    Bbox rejected: width ratio {bw/w:.2%} > {DETECTION_MAX_WIDTH_RATIO:.2%}")
+            return False
+        
+        # Height check
+        if bh / h > DETECTION_MAX_HEIGHT_RATIO:
+            self.logger.debug(f"    Bbox rejected: height ratio {bh/h:.2%} > {DETECTION_MAX_HEIGHT_RATIO:.2%}")
+            return False
+        
+        # Area check
+        area_ratio = (bw * bh) / (h * w)
+        if area_ratio > DETECTION_MAX_AREA_RATIO:
+            self.logger.debug(f"    Bbox rejected: area ratio {area_ratio:.2%} > {DETECTION_MAX_AREA_RATIO:.2%}")
+            return False
+        
+        # Centroid check: should not be extremely far from center
+        cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+        center_dist = np.sqrt((cx - w/2)**2 + (cy - h/2)**2) / np.sqrt((w/2)**2 + (h/2)**2)
+        if center_dist > 0.6:
+            self.logger.debug(f"    Bbox rejected: centroid too far from center ({center_dist:.2f})")
+            return False
+        
+        return True
+    
+    def _log_candidate_selection(self, candidates: List[ComponentCandidate], best: ComponentCandidate) -> None:
+        """Log detailed information about candidate selection."""
+        self.logger.debug(f"    Evaluated {len(candidates)} candidates:")
+        for i, c in enumerate(sorted(candidates, key=lambda x: x.score, reverse=True)[:5]):
+            marker = " [SELECTED]" if c.label == best.label else ""
+            self.logger.debug(
+                f"      #{i+1}: label={c.label}, score={c.score:.3f}, "
+                f"area={c.area_ratio:.1%}, center_dist={c.center_distance:.2f}, "
+                f"aspect={c.aspect_ratio:.2f}{marker}"
+            )
+    
+    # Debug visualization methods
+    def _save_debug(self, name: str, image: np.ndarray) -> None:
+        """Save debug image if debug directory is set."""
+        if self.debug_dir is None:
+            return
+        try:
+            self.debug_dir.mkdir(parents=True, exist_ok=True)
+            path = self.debug_dir / f"{self._debug_frame_idx:03d}_{name}.png"
+            cv2.imwrite(str(path), image)
+        except Exception:
+            pass
+    
+    def _save_debug_components(self, name: str, labels: np.ndarray, num_labels: int) -> None:
+        """Save colored component visualization."""
+        if self.debug_dir is None:
+            return
+        try:
+            # Create colored visualization
+            colors = np.random.randint(0, 255, (num_labels, 3), dtype=np.uint8)
+            colors[0] = [0, 0, 0]  # Background is black
+            colored = colors[labels]
+            
+            self.debug_dir.mkdir(parents=True, exist_ok=True)
+            path = self.debug_dir / f"{self._debug_frame_idx:03d}_{name}.png"
+            cv2.imwrite(str(path), colored)
+        except Exception:
+            pass
+    
+    def _save_debug_scores(self, name: str, image: np.ndarray, candidates: List[ComponentCandidate]) -> None:
+        """Save visualization with candidate scores."""
+        if self.debug_dir is None:
+            return
+        try:
+            vis = cv2.cvtColor(image, cv2.COLOR_RGB2BGR).copy()
+            
+            for c in candidates:
+                x1, y1, x2, y2 = c.bbox
+                # Color based on score (green = high, red = low)
+                color = (0, int(255 * c.score), int(255 * (1 - c.score)))
+                cv2.rectangle(vis, (x1, y1), (x2, y2), color, 2)
+                cv2.putText(vis, f"{c.score:.2f}", (x1, y1 - 5),
+                           cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 1)
+            
+            self.debug_dir.mkdir(parents=True, exist_ok=True)
+            path = self.debug_dir / f"{self._debug_frame_idx:03d}_{name}.png"
+            cv2.imwrite(str(path), vis)
+        except Exception:
+            pass
+    
+    def _save_debug_selected(self, name: str, image: np.ndarray, component: ComponentCandidate) -> None:
+        """Save visualization of selected component."""
+        if self.debug_dir is None:
+            return
+        try:
+            vis = cv2.cvtColor(image, cv2.COLOR_RGB2BGR).copy()
+            
+            # Draw contour
+            cv2.drawContours(vis, [component.contour], -1, (0, 255, 0), 3)
+            
+            # Draw bbox
+            x1, y1, x2, y2 = component.bbox
+            cv2.rectangle(vis, (x1, y1), (x2, y2), (255, 0, 0), 2)
+            
+            # Draw centroid
+            cx, cy = int(component.centroid[0]), int(component.centroid[1])
+            cv2.circle(vis, (cx, cy), 10, (0, 0, 255), -1)
+            
+            # Add text
+            cv2.putText(vis, f"Score: {component.score:.3f}", (10, 30),
+                       cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
+            cv2.putText(vis, f"Area: {component.area_ratio:.1%}", (10, 60),
+                       cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
+            
+            self.debug_dir.mkdir(parents=True, exist_ok=True)
+            path = self.debug_dir / f"{self._debug_frame_idx:03d}_{name}.png"
+            cv2.imwrite(str(path), vis)
+        except Exception:
+            pass
+
+
+class AutomaticPromptGenerator:
+    """
+    Production-grade automatic prompt generation for controlled capture datasets.
+    
+    Features:
+    - Multi-strategy detection with voting
+    - Robust edge-based detection with component scoring
+    - Border rejection for background components
+    - Center prior for single-subject datasets
+    - Bounding box validation
+    - Structured prompt generation
+    - Debug visualization support
+    
+    Optimized for:
+    - Single human subject
+    - Subject approximately centered
+    - Plain indoor background
+    - 360° rotation capture
+    """
+
+    def __init__(self, logger: logging.Logger, debug_dir: Optional[Path] = None):
+        self.logger = logger
+        self.debug_dir = debug_dir
+        self._robust_detector = RobustSubjectDetector(logger, debug_dir)
+    
+    def generate_prompts(self, image_rgb: np.ndarray, frame_idx: int = 0) -> AutoPromptResult:
+        """
+        Generate prompt points automatically using multi-strategy detection with voting.
+        """
+        h, w = image_rgb.shape[:2]
+        self.logger.info("Detecting initial subject using multi-strategy approach...")
+        self._robust_detector.set_debug_frame(frame_idx)
+        
+        # Run all detection strategies
+        results = self._run_all_strategies(image_rgb)
+        
+        # Log all results
+        self._log_strategy_results(results)
+        
+        # Filter valid results (exclude full-image bboxes)
+        valid_results = [r for r in results if r.success and self._is_valid_bbox(r.bbox, h, w)]
+        
+        if not valid_results:
+            self.logger.warning("All strategies failed or produced invalid bboxes")
+            return self._fallback_center_prompts(w, h)
+        
+        # Fuse results if multiple strategies agree
+        final_result = self._fuse_results(valid_results, h, w)
+        
+        if final_result is None:
+            self.logger.warning("Result fusion failed")
+            return self._fallback_center_prompts(w, h)
+        
+        # Generate prompts from the fused result
+        bbox = final_result.bbox
+        contour = final_result.selected_component.contour if final_result.selected_component else None
+        
+        # Save debug visualization
+        self._save_debug_bbox(image_rgb, bbox, frame_idx)
+        
+        # Generate structured prompts
+        points, labels = self._generate_structured_prompts(bbox, w, h, contour)
+        
+        # Save prompt visualization
+        self._save_debug_prompts(image_rgb, points, labels, frame_idx)
+        
+        # Log final selection
+        self._log_final_selection(final_result, bbox, points, labels, h, w)
+        
+        return AutoPromptResult(
+            success=True,
+            points=points,
+            labels=labels,
+            strategy_used=final_result.strategy,
+            confidence=final_result.confidence,
+            bbox=bbox,
+            message=final_result.message
+        )
+    
+    def _run_all_strategies(self, image_rgb: np.ndarray) -> List[DetectorResult]:
+        """Run all detection strategies and collect results."""
+        results = []
+        h, w = image_rgb.shape[:2]
+        
+        # Strategy 1: Robust edge-based detection (primary)
+        self.logger.debug("  Running robust edge-based detector...")
+        try:
+            edge_result = self._robust_detector.detect(image_rgb)
+            results.append(edge_result)
+        except Exception as e:
+            self.logger.debug(f"    Edge detector failed: {e}")
+        
+        # Strategy 2: GrabCut with improved initialization
+        self.logger.debug("  Running improved GrabCut...")
+        try:
+            grabcut_result = self._try_grabcut_improved(image_rgb)
+            results.append(grabcut_result)
+        except Exception as e:
+            self.logger.debug(f"    GrabCut failed: {e}")
+        
+        # Strategy 3: Adaptive threshold with morphology
+        self.logger.debug("  Running adaptive threshold...")
+        try:
+            adaptive_result = self._try_adaptive_morphology(image_rgb)
+            results.append(adaptive_result)
+        except Exception as e:
+            self.logger.debug(f"    Adaptive threshold failed: {e}")
+        
+        # Strategy 4: Center prior with edge profile
+        self.logger.debug("  Running center prior detector...")
+        try:
+            center_result = self._try_center_prior(image_rgb)
+            results.append(center_result)
+        except Exception as e:
+            self.logger.debug(f"    Center prior failed: {e}")
+        
+        return results
+    
+    def _try_grabcut_improved(self, image_rgb: np.ndarray) -> DetectorResult:
+        """GrabCut with smarter initial rectangle estimation."""
+        h, w = image_rgb.shape[:2]
+        
+        # First, get a rough estimate from edge detection
+        gray = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2GRAY)
+        edges = cv2.Canny(gray, 50, 150)
+        
+        # Find non-zero region to estimate subject location
+        coords = cv2.findNonZero(edges)
+        if coords is not None and len(coords) > 100:
+            x, y, bw, bh = cv2.boundingRect(coords)
+            # Add margins
+            margin = 50
+            x = max(0, x - margin)
+            y = max(0, y - margin)
+            bw = min(w - x, bw + 2 * margin)
+            bh = min(h - y, bh + 2 * margin)
+            rect = (x, y, bw, bh)
+        else:
+            # Fallback to center rectangle (but not too large)
+            margin_x = int(w * 0.25)
+            margin_y = int(h * 0.10)
+            rect = (margin_x, margin_y, w - 2*margin_x, h - 2*margin_y)
+        
+        # Check if initial rect is too large (would give full-image result)
+        rect_area = rect[2] * rect[3]
+        if rect_area / (h * w) > 0.7:
+            return DetectorResult(
+                strategy="grabcut_improved",
+                success=False,
+                bbox=None,
+                confidence=0.0,
+                centroid=None,
+                area_ratio=0.0,
+                message="Initial rectangle too large"
+            )
+        
+        # Run GrabCut
+        mask = np.zeros((h, w), np.uint8)
+        bgd_model = np.zeros((1, 65), np.float64)
+        fgd_model = np.zeros((1, 65), np.float64)
+        
+        image_bgr = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR)
+        
+        try:
+            cv2.grabCut(image_bgr, mask, rect, bgd_model, fgd_model, 5, cv2.GC_INIT_WITH_RECT)
+        except cv2.error as e:
+            return DetectorResult(
+                strategy="grabcut_improved",
+                success=False,
+                bbox=None,
+                confidence=0.0,
+                centroid=None,
+                area_ratio=0.0,
+                message=f"GrabCut error: {e}"
+            )
+        
+        # Create binary mask
+        binary = np.where((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD), 255, 0).astype(np.uint8)
+        
+        # Find contours and select best
+        contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        
+        if not contours:
+            return DetectorResult(
+                strategy="grabcut_improved",
+                success=False,
+                bbox=None,
+                confidence=0.0,
+                centroid=None,
+                area_ratio=0.0,
+                message="No foreground detected"
+            )
+        
+        # Filter contours by area and select best
+        valid = []
+        for cnt in contours:
+            area = cv2.contourArea(cnt)
+            area_ratio = area / (h * w)
+            if DETECTION_MIN_AREA_RATIO <= area_ratio <= DETECTION_MAX_AREA_RATIO:
+                M = cv2.moments(cnt)
+                if M['m00'] > 0:
+                    cx = M['m10'] / M['m00']
+                    cy = M['m01'] / M['m00']
+                    dist = np.sqrt((cx - w/2)**2 + (cy - h/2)**2) / np.sqrt((w/2)**2 + (h/2)**2)
+                    valid.append((cnt, area_ratio, dist))
+        
+        if not valid:
+            return DetectorResult(
+                strategy="grabcut_improved",
+                success=False,
+                bbox=None,
+                confidence=0.0,
+                centroid=None,
+                area_ratio=0.0,
+                message="No valid contours"
+            )
+        
+        # Select based on area and center proximity
+        valid.sort(key=lambda x: (-x[1], x[2]))
+        best_contour = valid[0][0]
+        
+        x, y, bw, bh = cv2.boundingRect(best_contour)
+        bbox = (x, y, x + bw, y + bh)
+        
+        M = cv2.moments(best_contour)
+        centroid = (M['m10'] / M['m00'], M['m01'] / M['m00']) if M['m00'] > 0 else (w/2, h/2)
+        area_ratio = valid[0][1]
+        
+        return DetectorResult(
+            strategy="grabcut_improved",
+            success=True,
+            bbox=bbox,
+            confidence=0.75,
+            centroid=centroid,
+            area_ratio=area_ratio,
+            message=f"GrabCut successful, area={area_ratio:.1%}"
+        )
+    
+    def _try_adaptive_morphology(self, image_rgb: np.ndarray) -> DetectorResult:
+        """Adaptive thresholding with aggressive morphological cleanup."""
+        h, w = image_rgb.shape[:2]
+        
+        gray = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2GRAY)
+        
+        # Apply CLAHE for better contrast
+        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+        enhanced = clahe.apply(gray)
+        
+        # Bilateral filter
+        filtered = cv2.bilateralFilter(enhanced, 9, 75, 75)
+        
+        # Adaptive threshold
+        binary = cv2.adaptiveThreshold(
+            filtered, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+            cv2.THRESH_BINARY_INV, 25, 8
+        )
+        
+        # Aggressive morphological cleanup
+        kernel_small = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+        kernel_large = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (20, 20))
+        
+        # Remove small noise
+        binary = cv2.morphologyEx(binary, cv2.MORPH_OPEN, kernel_small)
+        # Connect nearby regions
+        binary = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, kernel_large)
+        # Remove small noise again
+        binary = cv2.morphologyEx(binary, cv2.MORPH_OPEN, kernel_small)
+        
+        # Find contours
+        contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        
+        if not contours:
+            return DetectorResult(
+                strategy="adaptive_morphology",
+                success=False,
+                bbox=None,
+                confidence=0.0,
+                centroid=None,
+                area_ratio=0.0,
+                message="No contours found"
+            )
+        
+        # Score contours
+        center_x, center_y = w / 2, h / 2
+        max_dist = np.sqrt(center_x**2 + center_y**2)
+        
+        scored = []
+        for cnt in contours:
+            area = cv2.contourArea(cnt)
+            area_ratio = area / (h * w)
+            
+            if not (DETECTION_MIN_AREA_RATIO <= area_ratio <= DETECTION_MAX_AREA_RATIO):
+                continue
+            
+            M = cv2.moments(cnt)
+            if M['m00'] == 0:
+                continue
+            
+            cx = M['m10'] / M['m00']
+            cy = M['m01'] / M['m00']
+            dist = np.sqrt((cx - center_x)**2 + (cy - center_y)**2) / max_dist
+            
+            # Check border touching
+            x, y, bw, bh = cv2.boundingRect(cnt)
+            if x <= 5 or y <= 5 or (x + bw) >= (w - 5) or (y + bh) >= (h - 5):
+                continue
+            
+            # Score: prefer large, centered
+            score = area_ratio * np.exp(-2 * dist)
+            scored.append((cnt, score, area_ratio, (cx, cy)))
+        
+        if not scored:
+            return DetectorResult(
+                strategy="adaptive_morphology",
+                success=False,
+                bbox=None,
+                confidence=0.0,
+                centroid=None,
+                area_ratio=0.0,
+                message="No valid contours after filtering"
+            )
+        
+        # Select best
+        scored.sort(key=lambda x: x[1], reverse=True)
+        best_contour, score, area_ratio, centroid = scored[0]
+        
+        x, y, bw, bh = cv2.boundingRect(best_contour)
+        bbox = (x, y, x + bw, y + bh)
+        
+        return DetectorResult(
+            strategy="adaptive_morphology",
+            success=True,
+            bbox=bbox,
+            confidence=min(0.7, score * 2),
+            centroid=centroid,
+            area_ratio=area_ratio,
+            message=f"Adaptive detection successful, score={score:.3f}"
+        )
+    
+    def _try_center_prior(self, image_rgb: np.ndarray) -> DetectorResult:
+        """Detection using strong center prior with edge profiles."""
+        h, w = image_rgb.shape[:2]
+        
+        gray = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2GRAY)
+        edges = cv2.Canny(gray, 30, 100)
+        
+        # Compute edge density profiles
+        v_profile = np.mean(edges, axis=0)
+        h_profile = np.mean(edges, axis=1)
+        
+        # Smooth profiles
+        kernel = max(5, min(w, h) // 30)
+        v_smooth = np.convolve(v_profile, np.ones(kernel)/kernel, mode='same')
+        h_smooth = np.convolve(h_profile, np.ones(kernel)/kernel, mode='same')
+        
+        # Find activity regions using percentile thresholds
+        v_thresh = np.percentile(v_smooth, 40)
+        h_thresh = np.percentile(h_smooth, 40)
+        
+        v_active = np.where(v_smooth > v_thresh)[0]
+        h_active = np.where(h_smooth > h_thresh)[0]
+        
+        # Compute bounding box from profiles
+        if len(v_active) > 10:
+            # Use robust percentiles to ignore outliers
+            x1 = int(np.percentile(v_active, 5))
+            x2 = int(np.percentile(v_active, 95))
+        else:
+            x1 = int(w * 0.25)
+            x2 = int(w * 0.75)
+        
+        if len(h_active) > 10:
+            y1 = int(np.percentile(h_active, 2))
+            y2 = int(np.percentile(h_active, 98))
+        else:
+            y1 = int(h * 0.05)
+            y2 = int(h * 0.95)
+        
+        # Add small margins
+        margin_x = int(w * 0.02)
+        margin_y = int(h * 0.02)
+        x1 = max(0, x1 - margin_x)
+        x2 = min(w, x2 + margin_x)
+        y1 = max(0, y1 - margin_y)
+        y2 = min(h, y2 + margin_y)
+        
+        bbox = (x1, y1, x2, y2)
+        
+        # Validate
+        area_ratio = ((x2 - x1) * (y2 - y1)) / (h * w)
+        width_ratio = (x2 - x1) / w
+        height_ratio = (y2 - y1) / h
+        
+        if width_ratio > DETECTION_MAX_WIDTH_RATIO or height_ratio > DETECTION_MAX_HEIGHT_RATIO:
+            return DetectorResult(
+                strategy="center_prior",
+                success=False,
+                bbox=None,
+                confidence=0.0,
+                centroid=None,
+                area_ratio=0.0,
+                message=f"Bbox too large: {width_ratio:.1%}x{height_ratio:.1%}"
+            )
+        
+        if area_ratio < DETECTION_MIN_AREA_RATIO or area_ratio > DETECTION_MAX_AREA_RATIO:
+            return DetectorResult(
+                strategy="center_prior",
+                success=False,
+                bbox=None,
+                confidence=0.0,
+                centroid=None,
+                area_ratio=0.0,
+                message=f"Invalid area ratio: {area_ratio:.1%}"
+            )
+        
+        centroid = ((x1 + x2) / 2, (y1 + y2) / 2)
+        
+        return DetectorResult(
+            strategy="center_prior",
+            success=True,
+            bbox=bbox,
+            confidence=0.6,
+            centroid=centroid,
+            area_ratio=area_ratio,
+            message=f"Center prior detection successful, area={area_ratio:.1%}"
+        )
+    
+    def _is_valid_bbox(self, bbox: Optional[Tuple[int, int, int, int]], h: int, w: int) -> bool:
+        """Check if bounding box is valid (not full image)."""
+        if bbox is None:
+            return False
+        
+        x1, y1, x2, y2 = bbox
+        bw, bh = x2 - x1, y2 - y1
+        
+        # Check dimensions
+        if bw / w > DETECTION_MAX_WIDTH_RATIO:
+            return False
+        if bh / h > DETECTION_MAX_HEIGHT_RATIO:
+            return False
+        
+        # Check area
+        area_ratio = (bw * bh) / (h * w)
+        if area_ratio > DETECTION_MAX_AREA_RATIO:
+            return False
+        
+        return True
+    
+    def _fuse_results(self, results: List[DetectorResult], h: int, w: int) -> Optional[DetectorResult]:
+        """Fuse multiple detection results with confidence weighting."""
+        if not results:
+            return None
+        
+        if len(results) == 1:
+            return results[0]
+        
+        # Sort by confidence
+        results.sort(key=lambda r: r.confidence, reverse=True)
+        
+        # Check for agreement between top results
+        top = results[0]
+        agreeing = [top]
+        
+        for r in results[1:]:
+            if r.bbox and top.bbox:
+                iou = self._compute_bbox_iou(top.bbox, r.bbox)
+                if iou > 0.5:  # Significant overlap
+                    agreeing.append(r)
+                    self.logger.debug(f"    Strategy {r.strategy} agrees with {top.strategy} (IoU={iou:.2f})")
+        
+        # Boost confidence if multiple strategies agree
+        if len(agreeing) > 1:
+            top.confidence = min(1.0, top.confidence + 0.1 * (len(agreeing) - 1))
+            top.message += f" (confirmed by {len(agreeing)} strategies)"
+        
+        return top
+    
+    def _compute_bbox_iou(self, bbox1: Tuple[int, int, int, int], bbox2: Tuple[int, int, int, int]) -> float:
+        """Compute IoU between two bounding boxes."""
+        x1_1, y1_1, x2_1, y2_1 = bbox1
+        x1_2, y1_2, x2_2, y2_2 = bbox2
+        
+        # Intersection
+        x1_i = max(x1_1, x1_2)
+        y1_i = max(y1_1, y1_2)
+        x2_i = min(x2_1, x2_2)
+        y2_i = min(y2_1, y2_2)
+        
+        if x2_i <= x1_i or y2_i <= y1_i:
+            return 0.0
+        
+        inter_area = (x2_i - x1_i) * (y2_i - y1_i)
+        
+        # Union
+        area1 = (x2_1 - x1_1) * (y2_1 - y1_1)
+        area2 = (x2_2 - x1_2) * (y2_2 - y1_2)
+        union_area = area1 + area2 - inter_area
+        
+        return inter_area / union_area if union_area > 0 else 0.0
+    
+    def _generate_structured_prompts(
+        self,
+        bbox: Tuple[int, int, int, int],
+        w: int,
+        h: int,
+        contour: Optional[np.ndarray] = None
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        """Generate structured foreground and background prompt points."""
+        x1, y1, x2, y2 = bbox
+        bw, bh = x2 - x1, y2 - y1
+        cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
+        
+        fg_points = []
+        
+        # === Anatomical foreground points (deterministic) ===
+        
+        # Torso center
+        fg_points.append([cx, cy])
+        
+        # Upper torso (chest area)
+        fg_points.append([cx, y1 + int(bh * 0.25)])
+        
+        # Lower torso (hip area)
+        fg_points.append([cx, y1 + int(bh * 0.65)])
+        
+        # Left shoulder area
+        fg_points.append([x1 + int(bw * 0.25), y1 + int(bh * 0.20)])
+        
+        # Right shoulder area
+        fg_points.append([x1 + int(bw * 0.75), y1 + int(bh * 0.20)])
+        
+        # Chest center
+        fg_points.append([cx, y1 + int(bh * 0.35)])
+        
+        # Mid torso left
+        fg_points.append([x1 + int(bw * 0.35), cy])
+        
+        # Mid torso right
+        fg_points.append([x1 + int(bw * 0.65), cy])
+        
+        # === Background points (corners and outside bbox) ===
+        bg_points = []
+        margin = 25
+        
+        # Image corners
+        bg_points.append([margin, margin])
+        bg_points.append([w - margin, margin])
+        bg_points.append([margin, h - margin])
+        bg_points.append([w - margin, h - margin])
+        
+        # Points clearly outside bbox on each side
+        if x1 > margin + 50:
+            bg_points.append([margin + 20, cy])
+            bg_points.append([margin + 20, y1 + int(bh * 0.3)])
+        
+        if x2 < w - margin - 50:
+            bg_points.append([w - margin - 20, cy])
+            bg_points.append([w - margin - 20, y1 + int(bh * 0.3)])
+        
+        if y1 > margin + 50:
+            bg_points.append([cx, margin + 20])
+        
+        if y2 < h - margin - 50:
+            bg_points.append([cx, h - margin - 20])
+        
+        # Clamp all points to valid range
+        fg_points = [[max(0, min(w-1, int(p[0]))), max(0, min(h-1, int(p[1])))] for p in fg_points]
+        bg_points = [[max(0, min(w-1, int(p[0]))), max(0, min(h-1, int(p[1])))] for p in bg_points]
+        
+        points = np.array(fg_points + bg_points, dtype=np.float32)
+        labels = np.array([1]*len(fg_points) + [0]*len(bg_points), dtype=np.int32)
+        
+        return points, labels
+    
+    def _fallback_center_prompts(self, w: int, h: int) -> AutoPromptResult:
+        """Fallback prompt generation when all detection fails."""
+        self.logger.warning("Using fallback center-based prompts")
+        
+        cx, cy = w // 2, h // 2
+        
+        # Conservative center region
+        fg_points = [
+            [cx, cy],
+            [cx, int(cy * 0.7)],
+            [cx, int(cy * 1.3)],
+            [int(cx * 0.85), cy],
+            [int(cx * 1.15), cy],
+            [cx, int(cy * 0.5)],
+        ]
+        
+        # Corner backgrounds
+        margin = int(min(w, h) * 0.04)
+        bg_points = [
+            [margin, margin],
+            [w - margin, margin],
+            [margin, h - margin],
+            [w - margin, h - margin],
+            [margin, h // 2],
+            [w - margin, h // 2],
+        ]
+        
+        points = np.array(fg_points + bg_points, dtype=np.float32)
+        labels = np.array([1]*len(fg_points) + [0]*len(bg_points), dtype=np.int32)
+        
+        # Estimate a conservative bbox
+        bbox = (int(w * 0.25), int(h * 0.05), int(w * 0.75), int(h * 0.95))
+        
+        return AutoPromptResult(
+            success=True,
+            points=points,
+            labels=labels,
+            strategy_used="center_fallback",
+            confidence=0.3,
+            bbox=bbox,
+            message="Using center-based fallback prompts"
+        )
+    
+    def _log_strategy_results(self, results: List[DetectorResult]) -> None:
+        """Log results from all strategies."""
+        self.logger.debug("  Strategy results:")
+        for r in results:
+            status = "✓" if r.success else "✗"
+            bbox_str = f"{r.bbox}" if r.bbox else "None"
+            self.logger.debug(
+                f"    [{status}] {r.strategy}: conf={r.confidence:.2f}, "
+                f"bbox={bbox_str}, area={r.area_ratio:.1%} - {r.message}"
+            )
+    
+    def _log_final_selection(
+        self,
+        result: DetectorResult,
+        bbox: Tuple[int, int, int, int],
+        points: np.ndarray,
+        labels: np.ndarray,
+        h: int,
+        w: int
+    ) -> None:
+        """Log detailed information about final selection."""
+        x1, y1, x2, y2 = bbox
+        bw, bh = x2 - x1, y2 - y1
+        cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+        center_dist = np.sqrt((cx - w/2)**2 + (cy - h/2)**2) / np.sqrt((w/2)**2 + (h/2)**2)
+        
+        fg_count = int(np.sum(labels == 1))
+        bg_count = int(np.sum(labels == 0))
+        
+        self.logger.info(f"  Final selection:")
+        self.logger.info(f"    Strategy: {result.strategy}")
+        self.logger.info(f"    Confidence: {result.confidence:.3f}")
+        self.logger.info(f"    Bounding box: ({x1}, {y1}) to ({x2}, {y2})")
+        self.logger.info(f"    Bbox size: {bw}x{bh} ({bw/w:.1%} x {bh/h:.1%})")
+        self.logger.info(f"    Area ratio: {(bw*bh)/(h*w):.1%}")
+        self.logger.info(f"    Center distance: {center_dist:.3f}")
+        self.logger.info(f"    Prompts: {fg_count} foreground, {bg_count} background")
+    
+    def _save_debug_bbox(self, image: np.ndarray, bbox: Tuple[int, int, int, int], frame_idx: int) -> None:
+        """Save debug visualization of final bbox."""
+        if self.debug_dir is None:
+            return
+        try:
+            vis = cv2.cvtColor(image, cv2.COLOR_RGB2BGR).copy()
+            x1, y1, x2, y2 = bbox
+            cv2.rectangle(vis, (x1, y1), (x2, y2), (0, 255, 0), 3)
+            
+            self.debug_dir.mkdir(parents=True, exist_ok=True)
+            path = self.debug_dir / f"{frame_idx:03d}_bbox.png"
+            cv2.imwrite(str(path), vis)
+        except Exception:
+            pass
+    
+    def _save_debug_prompts(
+        self,
+        image: np.ndarray,
+        points: np.ndarray,
+        labels: np.ndarray,
+        frame_idx: int
+    ) -> None:
+        """Save debug visualization of prompt points."""
+        if self.debug_dir is None:
+            return
+        try:
+            vis = cv2.cvtColor(image, cv2.COLOR_RGB2BGR).copy()
+            
+            for pt, label in zip(points, labels):
+                x, y = int(pt[0]), int(pt[1])
+                color = (0, 255, 0) if label == 1 else (0, 0, 255)
+                cv2.circle(vis, (x, y), 12, color, -1)
+                cv2.circle(vis, (x, y), 14, (255, 255, 255), 2)
+            
+            # Add legend
+            cv2.putText(vis, "Green=FG, Red=BG", (10, 30),
+                       cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 255), 2)
+            
+            self.debug_dir.mkdir(parents=True, exist_ok=True)
+            path = self.debug_dir / f"{frame_idx:03d}_prompt_points.png"
+            cv2.imwrite(str(path), vis)
+        except Exception:
+            pass
+
+
+def save_initialization_debug(
+    output_dir: Path,
+    image_rgb: np.ndarray,
+    bbox: Optional[Tuple[int, int, int, int]],
+    points: np.ndarray,
+    labels: np.ndarray,
+    initial_mask: Optional[np.ndarray],
+    selected_mask: Optional[np.ndarray],
+    logger: logging.Logger
+) -> None:
+    """
+    Save comprehensive debug visualization for first-frame initialization.
+    
+    Saves:
+    1. Original RGB image
+    2. Detected bounding box overlay
+    3. Prompt points (green=FG, red=BG)
+    4. Initial SAM2 mask
+    5. Selected mask after ComponentSelector
+    6. Combined diagnostic image
+    """
+    debug_dir = output_dir / "debug_initialization"
+    debug_dir.mkdir(parents=True, exist_ok=True)
+    
+    h, w = image_rgb.shape[:2]
+    
+    logger.info("  Saving initialization debug visualizations...")
+    
+    # 1. Original RGB image
+    try:
+        original_bgr = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR)
+        cv2.imwrite(str(debug_dir / "01_original.png"), original_bgr)
+        logger.info(f"    Saved: 01_original.png")
+    except Exception as e:
+        logger.warning(f"    Failed to save original: {e}")
+    
+    # 2. Bounding box overlay
+    try:
+        bbox_vis = original_bgr.copy()
+        if bbox is not None:
+            x1, y1, x2, y2 = bbox
+            cv2.rectangle(bbox_vis, (x1, y1), (x2, y2), (0, 255, 0), 4)
+            # Add bbox dimensions text
+            cv2.putText(bbox_vis, f"BBox: ({x1},{y1}) to ({x2},{y2})", (10, 40),
+                       cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
+            cv2.putText(bbox_vis, f"Size: {x2-x1}x{y2-y1} ({(x2-x1)/w*100:.1f}% x {(y2-y1)/h*100:.1f}%)", (10, 80),
+                       cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
+            # Mark center
+            cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
+            cv2.circle(bbox_vis, (cx, cy), 10, (0, 255, 255), -1)
+        cv2.imwrite(str(debug_dir / "02_bbox.png"), bbox_vis)
+        logger.info(f"    Saved: 02_bbox.png - bbox={bbox}")
+    except Exception as e:
+        logger.warning(f"    Failed to save bbox: {e}")
+    
+    # 3. Prompt points visualization
+    try:
+        prompt_vis = original_bgr.copy()
+        fg_count = 0
+        bg_count = 0
+        
+        for pt, label in zip(points, labels):
+            x, y = int(pt[0]), int(pt[1])
+            if label == 1:
+                # Foreground = GREEN
+                color = (0, 255, 0)
+                fg_count += 1
+            else:
+                # Background = RED
+                color = (0, 0, 255)
+                bg_count += 1
+            cv2.circle(prompt_vis, (x, y), 15, color, -1)
+            cv2.circle(prompt_vis, (x, y), 17, (255, 255, 255), 2)
+            # Label each point
+            cv2.putText(prompt_vis, f"{'FG' if label == 1 else 'BG'}", (x + 20, y + 5),
+                       cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2)
+        
+        # Add legend
+        cv2.putText(prompt_vis, f"GREEN = Foreground ({fg_count} points)", (10, 40),
+                   cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
+        cv2.putText(prompt_vis, f"RED = Background ({bg_count} points)", (10, 80),
+                   cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)
+        
+        cv2.imwrite(str(debug_dir / "03_prompts.png"), prompt_vis)
+        logger.info(f"    Saved: 03_prompts.png - FG={fg_count}, BG={bg_count}")
+        
+        # Log each point
+        logger.info(f"    Prompt points detail:")
+        for i, (pt, label) in enumerate(zip(points, labels)):
+            label_str = "FOREGROUND" if label == 1 else "BACKGROUND"
+            logger.info(f"      Point {i}: ({pt[0]:.0f}, {pt[1]:.0f}) = {label_str} (label={label})")
+            
+    except Exception as e:
+        logger.warning(f"    Failed to save prompts: {e}")
+    
+    # 4. Initial SAM2 mask
+    if initial_mask is not None:
+        try:
+            # Analyze mask
+            fg_pixels = np.count_nonzero(initial_mask > 127)
+            total_pixels = initial_mask.size
+            fg_ratio = fg_pixels / total_pixels
+            
+            # Save raw mask
+            cv2.imwrite(str(debug_dir / "04_initial_mask.png"), initial_mask)
+            
+            # Create overlay
+            mask_overlay = original_bgr.copy()
+            mask_color = np.zeros_like(mask_overlay)
+            mask_color[:, :, 1] = initial_mask  # Green channel
+            mask_overlay = cv2.addWeighted(mask_overlay, 0.5, mask_color, 0.5, 0)
+            cv2.putText(mask_overlay, f"Initial SAM2 Mask - FG: {fg_ratio*100:.1f}%", (10, 40),
+                       cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
+            cv2.imwrite(str(debug_dir / "04_initial_mask_overlay.png"), mask_overlay)
+            
+            logger.info(f"    Saved: 04_initial_mask.png - shape={initial_mask.shape}, "
+                       f"dtype={initial_mask.dtype}, FG={fg_ratio*100:.1f}%")
+            
+            # Check if mask might be inverted
+            if fg_ratio > 0.6:
+                logger.warning(f"    WARNING: Mask appears to be INVERTED! FG covers {fg_ratio*100:.1f}% of image")
+            
+        except Exception as e:
+            logger.warning(f"    Failed to save initial mask: {e}")
+    
+    # 5. Selected mask after ComponentSelector
+    if selected_mask is not None:
+        try:
+            fg_pixels = np.count_nonzero(selected_mask > 127)
+            total_pixels = selected_mask.size
+            fg_ratio = fg_pixels / total_pixels
+            
+            cv2.imwrite(str(debug_dir / "05_selected_mask.png"), selected_mask)
+            
+            # Create overlay
+            mask_overlay = original_bgr.copy()
+            mask_color = np.zeros_like(mask_overlay)
+            mask_color[:, :, 1] = selected_mask
+            mask_overlay = cv2.addWeighted(mask_overlay, 0.5, mask_color, 0.5, 0)
+            cv2.putText(mask_overlay, f"Selected Mask - FG: {fg_ratio*100:.1f}%", (10, 40),
+                       cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
+            cv2.imwrite(str(debug_dir / "05_selected_mask_overlay.png"), mask_overlay)
+            
+            logger.info(f"    Saved: 05_selected_mask.png - FG={fg_ratio*100:.1f}%")
+            
+        except Exception as e:
+            logger.warning(f"    Failed to save selected mask: {e}")
+    
+    # 6. Combined diagnostic - side by side comparison
+    try:
+        combined_h = h
+        combined_w = w * 3
+        combined = np.zeros((combined_h, combined_w, 3), dtype=np.uint8)
+        
+        # Panel 1: Original with bbox and prompts
+        panel1 = original_bgr.copy()
+        if bbox is not None:
+            x1, y1, x2, y2 = bbox
+            cv2.rectangle(panel1, (x1, y1), (x2, y2), (0, 255, 0), 3)
+        for pt, label in zip(points, labels):
+            x, y = int(pt[0]), int(pt[1])
+            color = (0, 255, 0) if label == 1 else (0, 0, 255)
+            cv2.circle(panel1, (x, y), 12, color, -1)
+        cv2.putText(panel1, "Input + BBox + Prompts", (10, 30),
+                   cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+        combined[:, :w] = panel1
+        
+        # Panel 2: Initial mask
+        panel2 = original_bgr.copy()
+        if initial_mask is not None:
+            mask_color = np.zeros_like(panel2)
+            mask_color[:, :, 1] = initial_mask
+            panel2 = cv2.addWeighted(panel2, 0.5, mask_color, 0.5, 0)
+        cv2.putText(panel2, "Initial SAM2 Mask", (10, 30),
+                   cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+        combined[:, w:2*w] = panel2
+        
+        # Panel 3: Final masked result
+        panel3 = original_bgr.copy()
+        if selected_mask is not None:
+            panel3[selected_mask < 128] = 0
+        cv2.putText(panel3, "Final Result (mask < 128 = black)", (10, 30),
+                   cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+        combined[:, 2*w:] = panel3
+        
+        # Resize for reasonable file size
+        scale = min(1.0, 2000 / combined_w)
+        if scale < 1.0:
+            combined = cv2.resize(combined, None, fx=scale, fy=scale)
+        
+        cv2.imwrite(str(debug_dir / "06_combined_diagnostic.png"), combined)
+        logger.info(f"    Saved: 06_combined_diagnostic.png")
+        
+    except Exception as e:
+        logger.warning(f"    Failed to save combined diagnostic: {e}")
+    
+    logger.info(f"  Debug visualizations saved to: {debug_dir}")
+
+
+# =============================================================================
+# INTERACTIVE GUI (FALLBACK ONLY)
+# =============================================================================
+
+class InteractivePromptGUI:
+    """
+    Professional interactive prompt GUI with proper scaling.
+    This is ONLY used when automatic initialization fails.
+    """
+
+    def __init__(
+        self,
+        max_display_width: int = DEFAULT_DISPLAY_WIDTH,
+        max_display_height: int = DEFAULT_DISPLAY_HEIGHT,
+        logger: Optional[logging.Logger] = None
+    ):
+        self.max_display_width = max_display_width
+        self.max_display_height = max_display_height
+        self.logger = logger
+
+        # State
+        self.points: List[Tuple[int, int]] = []
+        self.labels: List[int] = []
+        self.scale_factor: float = 1.0
+        self.original_size: Tuple[int, int] = (0, 0)
+        self.display_size: Tuple[int, int] = (0, 0)
+
+        # Click debouncing - critical fix
+        self._last_click_time: float = 0
+        self._last_click_pos: Optional[Tuple[int, int]] = None
+        self._pending_update: bool = False
+
+    def _compute_scaling(self, original_h: int, original_w: int) -> None:
+        """Compute scaling to fit image on screen while preserving aspect ratio."""
+        self.original_size = (original_w, original_h)
+
+        # Compute scale to fit within max dimensions
+        scale_w = self.max_display_width / original_w
+        scale_h = self.max_display_height / original_h
+        self.scale_factor = min(scale_w, scale_h, 1.0)  # Never upscale
+
+        self.display_size = (
+            int(original_w * self.scale_factor),
+            int(original_h * self.scale_factor)
+        )
+        
+        if self.logger:
+            self.logger.debug(f"Display scaling: {original_w}x{original_h} -> "
+                            f"{self.display_size[0]}x{self.display_size[1]} "
+                            f"(scale={self.scale_factor:.2f})")
+
+    def _display_to_original(self, x: int, y: int) -> Tuple[int, int]:
+        """Convert display coordinates to original image coordinates."""
+        orig_x = int(x / self.scale_factor)
+        orig_y = int(y / self.scale_factor)
+        # Clamp to valid range
+        orig_x = max(0, min(orig_x, self.original_size[0] - 1))
+        orig_y = max(0, min(orig_y, self.original_size[1] - 1))
+        return orig_x, orig_y
+
+    def _original_to_display(self, x: int, y: int) -> Tuple[int, int]:
+        """Convert original coordinates to display coordinates."""
+        disp_x = int(x * self.scale_factor)
+        disp_y = int(y * self.scale_factor)
+        return disp_x, disp_y
+
+    def _is_duplicate_click(self, x: int, y: int) -> bool:
+        """Check if click is a duplicate (debouncing)."""
+        current_time = time.time() * 1000  # ms
+
+        # Time-based debounce
+        if current_time - self._last_click_time < CLICK_DEBOUNCE_MS:
+            return True
+
+        # Distance-based debounce in original coordinates
+        orig_x, orig_y = self._display_to_original(x, y)
+        if self._last_click_pos is not None:
+            last_orig_x, last_orig_y = self._last_click_pos
+            dist = np.sqrt((orig_x - last_orig_x)**2 + (orig_y - last_orig_y)**2)
+            if dist < MIN_CLICK_DISTANCE:
+                return True
+
+        self._last_click_time = current_time
+        self._last_click_pos = (orig_x, orig_y)
+        return False
+
+    def _draw_interface(self, display: np.ndarray, filename: str, frame_idx: int) -> np.ndarray:
+        """Draw the interface overlay with clear instructions."""
+        h, w = display.shape[:2]
+
+        # Draw existing points with clear visualization
+        for (px, py), label in zip(self.points, self.labels):
+            disp_x, disp_y = self._original_to_display(px, py)
+            if label == 1:
+                # Foreground - green
+                color = (0, 255, 0)
+                marker = "+"
+            else:
+                # Background - red
+                color = (0, 0, 255)
+                marker = "-"
+            
+            # Draw filled circle with border
+            cv2.circle(display, (disp_x, disp_y), 10, color, -1)
+            cv2.circle(display, (disp_x, disp_y), 12, (255, 255, 255), 2)
+            
+            # Draw +/- symbol
+            cv2.putText(display, marker, (disp_x - 6, disp_y + 5),
+                       cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 2)
+
+        # Draw info panel background at top
+        panel_height = 160
+        overlay = display.copy()
+        cv2.rectangle(overlay, (0, 0), (w, panel_height), (30, 30, 30), -1)
+        display = cv2.addWeighted(overlay, 0.85, display, 0.15, 0)
+
+        # Draw text info
+        font = cv2.FONT_HERSHEY_SIMPLEX
+        y_offset = 25
+        line_height = 22
+
+        # Title with file info
+        cv2.putText(display, f"MANUAL ANNOTATION MODE", 
+                    (10, y_offset), font, 0.7, (255, 255, 0), 2)
+        y_offset += line_height + 5
+
+        cv2.putText(display, f"Image: {filename}  |  Frame: {frame_idx}",
+                    (10, y_offset), font, 0.5, (200, 200, 200), 1)
+        y_offset += line_height
+
+        # Point counts with colors
+        fg_count = sum(1 for l in self.labels if l == 1)
+        bg_count = sum(1 for l in self.labels if l == 0)
+        
+        cv2.putText(display, f"Foreground points: {fg_count}",
+                    (10, y_offset), font, 0.5, (0, 255, 0), 1)
+        cv2.putText(display, f"Background points: {bg_count}",
+                    (200, y_offset), font, 0.5, (0, 0, 255), 1)
+        y_offset += line_height + 5
+
+        # Instructions
+        cv2.putText(display, "Left Click  = Add Foreground Point (green)",
+                    (10, y_offset), font, 0.45, (180, 180, 180), 1)
+        y_offset += line_height - 4
+        cv2.putText(display, "Right Click = Add Background Point (red)",
+                    (10, y_offset), font, 0.45, (180, 180, 180), 1)
+        y_offset += line_height - 4
+        cv2.putText(display, "Middle Click / Ctrl+Z = Undo Last Point",
+                    (10, y_offset), font, 0.45, (180, 180, 180), 1)
+        y_offset += line_height - 4
+        cv2.putText(display, "ENTER = Start Tracking  |  ESC = Cancel",
+                    (10, y_offset), font, 0.45, (180, 180, 180), 1)
+
+        # Scale indicator (if scaled)
+        if self.scale_factor < 1.0:
+            scale_text = f"Display: {int(self.scale_factor*100)}% | Full: {self.original_size[0]}x{self.original_size[1]}"
+            text_size = cv2.getTextSize(scale_text, font, 0.4, 1)[0]
+            cv2.putText(display, scale_text,
+                        (w - text_size[0] - 10, panel_height - 10), 
+                        font, 0.4, (150, 150, 150), 1)
+
+        # Draw legend at bottom
+        legend_y = h - 30
+        cv2.rectangle(display, (0, legend_y - 25), (w, h), (30, 30, 30), -1)
+        cv2.circle(display, (20, legend_y - 5), 8, (0, 255, 0), -1)
+        cv2.putText(display, "= Foreground", (35, legend_y), font, 0.4, (200, 200, 200), 1)
+        cv2.circle(display, (150, legend_y - 5), 8, (0, 0, 255), -1)
+        cv2.putText(display, "= Background", (165, legend_y), font, 0.4, (200, 200, 200), 1)
+
+        return display
+
+    def collect_prompts(
+        self,
+        image_rgb: np.ndarray,
+        filename: str,
+        frame_idx: int = 0
+    ) -> Tuple[np.ndarray, np.ndarray, bool]:
+        """
+        Collect prompt points interactively.
+
+        Returns:
+            (points, labels, accepted)
+            accepted is False if user cancelled
+        """
+        self.points = []
+        self.labels = []
+        self._last_click_time = 0
+        self._last_click_pos = None
+
+        original_h, original_w = image_rgb.shape[:2]
+        self._compute_scaling(original_h, original_w)
+
+        # Create display image (scaled for viewing)
+        if self.scale_factor < 1.0:
+            display_base = cv2.resize(
+                cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR),
+                self.display_size,
+                interpolation=cv2.INTER_AREA
+            )
+        else:
+            display_base = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR).copy()
+
+        window_name = "SAM2 Manual Annotation - Fallback Mode"
+
+        # Create window with proper size
+        cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
+        cv2.resizeWindow(window_name, self.display_size[0], self.display_size[1])
+
+        accepted = False
+        update_display = True
+
+        def mouse_callback(event, x, y, flags, param):
+            nonlocal update_display
+
+            if event == cv2.EVENT_LBUTTONDOWN:
+                # Left click = foreground
+                if not self._is_duplicate_click(x, y):
+                    orig_x, orig_y = self._display_to_original(x, y)
+                    self.points.append((orig_x, orig_y))
+                    self.labels.append(1)
+                    update_display = True
+                    if self.logger:
+                        self.logger.debug(f"Added foreground point at ({orig_x}, {orig_y})")
+
+            elif event == cv2.EVENT_RBUTTONDOWN:
+                # Right click = background
+                if not self._is_duplicate_click(x, y):
+                    orig_x, orig_y = self._display_to_original(x, y)
+                    self.points.append((orig_x, orig_y))
+                    self.labels.append(0)
+                    update_display = True
+                    if self.logger:
+                        self.logger.debug(f"Added background point at ({orig_x}, {orig_y})")
+
+            elif event == cv2.EVENT_MBUTTONDOWN:
+                # Middle click = undo
+                if self.points:
+                    removed = self.points.pop()
+                    self.labels.pop()
+                    update_display = True
+                    if self.logger:
+                        self.logger.debug(f"Removed point at {removed}")
+
+        cv2.setMouseCallback(window_name, mouse_callback)
+
+        print()
+        print("=" * 60)
+        print("  MANUAL ANNOTATION MODE (Automatic initialization failed)")
+        print("=" * 60)
+        print(f"  Image: {filename}")
+        print(f"  Original size: {original_w} x {original_h}")
+        print(f"  Display size: {self.display_size[0]} x {self.display_size[1]}")
+        print()
+        print("  Instructions:")
+        print("    Left Click   - Add foreground point (on the subject)")
+        print("    Right Click  - Add background point (on the background)")
+        print("    Middle Click - Undo last point")
+        print("    ENTER        - Accept and start tracking")
+        print("    ESC          - Cancel")
+        print()
+        print("  Recommended: 3-5 foreground points, 2-4 background points")
+        print("=" * 60)
+        print()
+
+        try:
+            while True:
+                # Update display only when needed
+                if update_display:
+                    display = display_base.copy()
+                    display = self._draw_interface(display, filename, frame_idx)
+                    cv2.imshow(window_name, display)
+                    update_display = False
+
+                key = cv2.waitKey(30) & 0xFF
+
+                if key == 27:  # ESC
+                    print("  Annotation cancelled by user.")
+                    accepted = False
+                    break
+                elif key == 13 or key == 10:  # Enter
+                    fg_count = sum(1 for l in self.labels if l == 1)
+                    bg_count = sum(1 for l in self.labels if l == 0)
+                    
+                    if fg_count < 1:
+                        print("  ERROR: Please add at least 1 foreground point.")
+                        continue
+                    
+                    print(f"  Accepted: {fg_count} foreground, {bg_count} background points")
+                    accepted = True
+                    break
+                elif key == 26:  # Ctrl+Z
+                    if self.points:
+                        self.points.pop()
+                        self.labels.pop()
+                        update_display = True
+
+                # Check if window was closed
+                try:
+                    if cv2.getWindowProperty(window_name, cv2.WND_PROP_VISIBLE) < 1:
+                        break
+                except cv2.error:
+                    break
+
+        except Exception as e:
+            if self.logger:
+                self.logger.warning(f"GUI error: {e}")
+        finally:
+            cv2.destroyAllWindows()
+            # Multiple waitKey calls to ensure window closes properly
+            for _ in range(5):
+                cv2.waitKey(1)
+
+        if not self.points:
+            return np.zeros((0, 2), dtype=np.float32), np.zeros(0, dtype=np.int32), False
+
+        points = np.array(self.points, dtype=np.float32)
+        labels = np.array(self.labels, dtype=np.int32)
+
+        return points, labels, accepted
+
+
+# =============================================================================
+# PROCESSING COMPONENTS
+# =============================================================================
+
+class TemporalHistoryBuffer:
+    def __init__(self, window_size: int = 5, ema_alpha: float = 0.3):
+        self.window_size = max(1, window_size)
+        self.ema_alpha = max(0.01, min(1.0, ema_alpha))
+        self.states: deque = deque(maxlen=self.window_size)
+        self.ema_centroid: Optional[Tuple[float, float]] = None
+        self.ema_area: Optional[float] = None
+        self.ema_aspect: Optional[float] = None
+
+    def add_frame(self, state: TemporalState) -> None:
+        self.states.append(state)
+        if state.centroid:
+            if self.ema_centroid is None:
+                self.ema_centroid = state.centroid
+            else:
+                self.ema_centroid = (
+                    self.ema_alpha * state.centroid[0] + (1 - self.ema_alpha) * self.ema_centroid[0],
+                    self.ema_alpha * state.centroid[1] + (1 - self.ema_alpha) * self.ema_centroid[1]
+                )
+        if state.area is not None:
+            self.ema_area = state.area if self.ema_area is None else \
+                           self.ema_alpha * state.area + (1 - self.ema_alpha) * self.ema_area
+
+    def get_previous_mask(self) -> Optional[np.ndarray]:
+        return self.states[-1].mask if self.states else None
+
+    def get_previous_centroid(self) -> Optional[Tuple[float, float]]:
+        return self.states[-1].centroid if self.states else None
+
+    def get_previous_state(self) -> Optional[TemporalState]:
+        return self.states[-1] if self.states else None
+
+    def detect_flicker(self, mask: np.ndarray) -> Tuple[bool, float]:
+        if len(self.states) < 2 or self.states[-1].mask is None:
+            return False, 0.0
+        iou = compute_iou(mask, self.states[-1].mask)
+        return iou < DEFAULT_FLICKER_IOU_THRESHOLD, 1.0 - iou
+
+    def compute_stability(self, state: TemporalState) -> float:
+        if len(self.states) < 2:
+            return 1.0
+        scores = []
+        if state.centroid and self.ema_centroid:
+            dev = np.sqrt((state.centroid[0] - self.ema_centroid[0])**2 +
+                         (state.centroid[1] - self.ema_centroid[1])**2)
+            scores.append(max(0.0, 1.0 - dev / 0.1))
+        return float(np.mean(scores)) if scores else 1.0
+
+    def clear(self) -> None:
+        self.states.clear()
+        self.ema_centroid = None
+        self.ema_area = None
+
+
+class FeatureAnalyzer:
+    def __init__(self):
+        self._sift = None
+
+    @property
+    def sift(self):
+        if self._sift is None:
+            self._sift = cv2.SIFT_create(nfeatures=2000)
+        return self._sift
+
+    def analyze_mask(self, gray: np.ndarray, mask: np.ndarray) -> Dict[str, Any]:
+        mask_bin = (mask > 127).astype(np.uint8) * 255
+        try:
+            kp, _ = self.sift.detectAndCompute(gray, mask_bin)
+            count = len(kp) if kp else 0
+        except cv2.error:
+            count = 0
+        return {'sift_count': count, 'sufficient_features': count >= DEFAULT_MIN_SIFT_FEATURES}
+
+    def analyze_preservation(self, gray: np.ndarray, mask_before: np.ndarray,
+                              mask_after: np.ndarray) -> Dict[str, Any]:
+        before = self.analyze_mask(gray, mask_before)
+        after = self.analyze_mask(gray, mask_after)
+        retention = after['sift_count'] / before['sift_count'] if before['sift_count'] > 0 else 1.0
+        return {
+            'sift_before': before['sift_count'],
+            'sift_after': after['sift_count'],
+            'sift_retention': retention,
+            'combined_retention': retention,
+            'sufficient_features': after['sift_count'] >= DEFAULT_MIN_SIFT_FEATURES
+        }
+
+
+class ComponentSelector:
+    def select_best(self, mask: np.ndarray, prev_mask: Optional[np.ndarray] = None,
+                    prev_centroid: Optional[Tuple[float, float]] = None,
+                    **kwargs) -> Tuple[np.ndarray, Optional[Dict]]:
+        h, w = mask.shape
+        num_labels, labels, stats, centroids = cv2.connectedComponentsWithStats(mask, 8)
+
+        if num_labels <= 1:
+            return mask, None
+
+        # Find best component (largest with good overlap)
+        best_label = 1
+        best_score = -np.inf
+
+        for label in range(1, num_labels):
+            area = stats[label, cv2.CC_STAT_AREA]
+            cx, cy = centroids[label]
+
+            score = area / (h * w)  # Base on area
+
+            if prev_centroid:
+                dist = np.sqrt((cx/w - prev_centroid[0])**2 + (cy/h - prev_centroid[1])**2)
+                score += 0.3 * max(0, 1 - dist / 0.3)
+
+            if prev_mask is not None:
+                comp_mask = (labels == label).astype(np.uint8)
+                iou = compute_iou(comp_mask * 255, prev_mask)
+                score += 0.3 * iou
+
+            if score > best_score:
+                best_score = score
+                best_label = label
+
+        result = np.zeros_like(mask)
+        result[labels == best_label] = 255
+        return result, None
+
+
+class MorphologyPipeline:
+    def __init__(self, feature_analyzer: FeatureAnalyzer):
+        self.feature_analyzer = feature_analyzer
+
+    def process(self, mask: np.ndarray, confidence: np.ndarray,
+                gray: np.ndarray, resolution: Tuple[int, int],
+                level: MorphologyLevel) -> Tuple[np.ndarray, Dict]:
+        if level == MorphologyLevel.NONE:
+            return mask, {'level': 'NONE'}
+
+        result = self._fill_holes(mask)
+
+        # Morphology based on level
+        kernel_sizes = {
+            MorphologyLevel.MINIMAL: (3, 0),
+            MorphologyLevel.LIGHT: (5, 3),
+            MorphologyLevel.MODERATE: (7, 5),
+            MorphologyLevel.AGGRESSIVE: (9, 7)
+        }
+
+        close_k, open_k = kernel_sizes.get(level, (5, 3))
+
+        if close_k > 0:
+            kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (close_k, close_k))
+            result = cv2.morphologyEx(result, cv2.MORPH_CLOSE, kernel)
+
+        if open_k > 0:
+            kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (open_k, open_k))
+            result = cv2.morphologyEx(result, cv2.MORPH_OPEN, kernel)
+
+        result = self._remove_tiny(result, resolution)
+        return result, {'level': level.name}
+
+    def _fill_holes(self, mask: np.ndarray) -> np.ndarray:
+        binary = (mask > 127).astype(np.uint8)
+        h, w = binary.shape
+        padded = np.zeros((h + 2, w + 2), dtype=np.uint8)
+        padded[1:h+1, 1:w+1] = binary
+        cv2.floodFill(padded, None, (0, 0), 1)
+        holes = (padded[1:h+1, 1:w+1] == 0).astype(np.uint8)
+        return np.clip(binary + holes, 0, 1).astype(np.uint8) * 255
+
+    def _remove_tiny(self, mask: np.ndarray, resolution: Tuple[int, int]) -> np.ndarray:
+        h, w = resolution
+        min_area = int(0.001 * h * w)
+        num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
+        result = np.zeros_like(mask)
+        for label in range(1, num_labels):
+            if stats[label, cv2.CC_STAT_AREA] >= min_area:
+                result[labels == label] = 255
+        return result
+
+
+class EdgeRefiner:
+    def refine(self, mask: np.ndarray, gray: np.ndarray,
+               confidence: Optional[np.ndarray] = None) -> np.ndarray:
+        # Simplified edge refinement
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+        return cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
+
+    def compute_edge_alignment(self, mask: np.ndarray, gray: np.ndarray) -> float:
+        try:
+            edges = cv2.Canny(gray, 50, 150)
+            kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+            boundary = (cv2.dilate(mask, kernel) - cv2.erode(mask, kernel)) > 0
+            if boundary.sum() == 0:
+                return 1.0
+            return float(edges[boundary].mean() / 255)
+        except:
+            return 0.5
+
+
+class QualityScorer:
+    def compute(self, temporal_stability: float, feature_retention: float,
+                edge_alignment: float, confidence: float,
+                iou_with_previous: Optional[float] = None) -> Tuple[float, Dict]:
+        components = {
+            'temporal': temporal_stability,
+            'features': min(1.0, feature_retention),
+            'edge': edge_alignment,
+            'confidence': confidence
+        }
+        score = 0.3 * temporal_stability + 0.3 * feature_retention + 0.2 * edge_alignment + 0.2 * confidence
+        if iou_with_previous is not None and iou_with_previous < 0.7:
+            score *= 0.9
+        return max(0.0, min(1.0, score)), components
+
+
+class KeyframeSelector:
+    def __init__(self, min_interval: int, max_interval: int):
+        self.min_interval = max(1, min_interval)
+        self.max_interval = max(self.min_interval, max_interval)
+        self.frames_since = 0
+        self.last_quality = 1.0
+
+    def should_request(self, quality: float, stability: float,
+                        feature_retention: float) -> Tuple[bool, str]:
+        self.frames_since += 1
+
+        if self.frames_since < self.min_interval:
+            return False, ""
+        if self.frames_since >= self.max_interval:
+            return True, "max_interval"
+        if quality < QUALITY_POOR:
+            return True, f"quality_critical"
+        if self.last_quality - quality > 0.3:
+            return True, "quality_drop"
+        return False, ""
+
+    def mark_keyframe(self, quality: float) -> None:
+        self.frames_since = 0
+        self.last_quality = quality
+
+
+# =============================================================================
+# UTILITY FUNCTIONS
+# =============================================================================
+
+def normalize_mask_to_2d(
+    mask: np.ndarray, 
+    logger: Optional[logging.Logger] = None,
+    frame_idx: int = 0
+) -> np.ndarray:
+    """
+    Normalize a mask array to 2D (H, W) format.
+    
+    SAM2 can return masks in various formats:
+    - (H, W) - already 2D
+    - (1, H, W) - single object with batch dim
+    - (N, H, W) - multiple objects
+    - (1, 1, H, W) - extra dimensions
+    
+    This function handles all cases and returns a clean 2D binary mask.
+    """
+    original_shape = mask.shape
+    original_dtype = mask.dtype
+    
+    if logger:
+        logger.debug(f"  Frame {frame_idx}: Mask normalization - input shape={original_shape}, dtype={original_dtype}")
+    
+    # Already 2D - return as-is
+    if mask.ndim == 2:
+        if logger:
+            logger.debug(f"  Frame {frame_idx}: Mask already 2D, no conversion needed")
+        return mask
+    
+    # Squeeze singleton dimensions
+    squeezed = np.squeeze(mask)
+    
+    if squeezed.ndim == 2:
+        if logger:
+            logger.debug(f"  Frame {frame_idx}: Squeezed mask from {original_shape} to {squeezed.shape}")
+        return squeezed
+    
+    # Still more than 2D - need to select appropriate slice
+    if squeezed.ndim == 3:
+        # Likely (N, H, W) - take first channel or the one with most content
+        if squeezed.shape[0] == 1:
+            result = squeezed[0]
+            if logger:
+                logger.debug(f"  Frame {frame_idx}: Selected first channel from {squeezed.shape}")
+        else:
+            # Multiple objects - select the one with largest area
+            areas = [np.count_nonzero(squeezed[i]) for i in range(squeezed.shape[0])]
+            best_idx = np.argmax(areas)
+            result = squeezed[best_idx]
+            if logger:
+                logger.debug(f"  Frame {frame_idx}: Selected channel {best_idx} (largest area) from {squeezed.shape}")
+        return result
+    
+    # More than 3D after squeeze - try aggressive flattening
+    if squeezed.ndim > 3:
+        # Keep squeezing until we get 2D or 3D
+        while squeezed.ndim > 3:
+            squeezed = squeezed[0]
+        
+        if squeezed.ndim == 3:
+            squeezed = squeezed[0]
+        
+        if logger:
+            logger.debug(f"  Frame {frame_idx}: Aggressively flattened from {original_shape} to {squeezed.shape}")
+        return squeezed
+    
+    # Fallback - shouldn't reach here but handle gracefully
+    if logger:
+        logger.warning(f"  Frame {frame_idx}: Unexpected mask shape {original_shape}, attempting reshape")
+    
+    # Try to infer H, W from the total size
+    total_size = mask.size
+    # Common image aspect ratios to try
+    for h_candidate in [4032, 3024, 2016, 1512, 1008]:
+        if total_size % h_candidate == 0:
+            w_candidate = total_size // h_candidate
+            if 0.5 < w_candidate / h_candidate < 2.0:  # Reasonable aspect ratio
+                result = mask.reshape(h_candidate, w_candidate)
+                if logger:
+                    logger.debug(f"  Frame {frame_idx}: Reshaped to {result.shape}")
+                return result
+    
+    # Last resort - try square
+    side = int(np.sqrt(total_size))
+    if side * side == total_size:
+        return mask.reshape(side, side)
+    
+    raise ValueError(f"Cannot normalize mask with shape {original_shape} to 2D")
+
+
+def compute_mask_metrics(mask: np.ndarray) -> Dict[str, Any]:
+    h, w = mask.shape
+    fg = np.count_nonzero(mask > 127)
+    area_ratio = float(fg) / float(h * w)
+
+    ys, xs = np.where(mask > 127)
+    if len(xs) > 0:
+        centroid = (float(xs.mean()) / w, float(ys.mean()) / h)
+        bbox = (int(xs.min()), int(ys.min()), int(xs.max() - xs.min() + 1), int(ys.max() - ys.min() + 1))
+        aspect = float(xs.max() - xs.min() + 1) / max(1, ys.max() - ys.min() + 1)
+    else:
+        centroid, bbox, aspect = None, None, 1.0
+
+    return {'area_ratio': area_ratio, 'centroid': centroid, 'bbox': bbox, 'aspect_ratio': aspect, 'solidity': 0.8}
+
+
+def validate_mask(mask: np.ndarray, idx: int) -> Tuple[bool, List[str]]:
+    errors = []
+    h, w = mask.shape
+    fg = np.count_nonzero(mask > 127)
+    ratio = float(fg) / float(h * w)
+
+    if fg == 0:
+        errors.append("empty")
+    if ratio > 0.95:
+        errors.append("nearly_full")
+    if 0 < ratio < 0.005:
+        errors.append("too_small")
+
+    return len(errors) == 0, errors
+
+
+def compute_iou(mask_a: np.ndarray, mask_b: np.ndarray) -> float:
+    if mask_a.shape != mask_b.shape:
+        return 0.0
+    a, b = mask_a > 127, mask_b > 127
+    inter = np.logical_and(a, b).sum()
+    union = np.logical_or(a, b).sum()
+    return float(inter) / float(union) if union > 0 else 1.0
+
+
+def create_frame_symlinks(images: List[Path]) -> Tuple[Path, Dict[int, Path]]:
+    tmp_dir = Path(tempfile.mkdtemp(prefix="sam2_frames_"))
+    idx_map = {}
+    for i, img in enumerate(images):
+        name = f"{i:05d}{img.suffix.lower()}"
+        link = tmp_dir / name
+        try:
+            os.symlink(img.resolve(), link)
+        except OSError:
+            shutil.copy2(img, link)
+        idx_map[i] = img
+    return tmp_dir, idx_map
+
+
+def cleanup_frame_symlinks(frame_dir: Path) -> None:
+    try:
+        shutil.rmtree(frame_dir, ignore_errors=True)
+    except:
+        pass
+
+
+def create_debug_overlay(bgr: np.ndarray, mask: np.ndarray,
+                          diag: FrameDiagnostics) -> np.ndarray:
+    overlay = bgr.copy()
+    h, w = mask.shape
+
+    green = np.zeros_like(overlay)
+    green[:, :, 1] = mask
+    overlay = cv2.addWeighted(overlay, 0.7, green, 0.3, 0)
+
+    contours, _ = cv2.findContours((mask > 127).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    cv2.drawContours(overlay, contours, -1, (0, 255, 255), 2)
+
+    if diag.centroid:
+        cx, cy = int(diag.centroid[0] * w), int(diag.centroid[1] * h)
+        cv2.circle(overlay, (cx, cy), 8, (0, 0, 255), -1)
+
+    color = (0, 255, 0) if diag.quality_score > QUALITY_GOOD else (0, 165, 255) if diag.quality_score > QUALITY_ACCEPTABLE else (0, 0, 255)
+    cv2.putText(overlay, f"Q={diag.quality_score:.2f} SIFT={diag.sift_after}",
+                (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)
+
+    return overlay
+
+
+def build_manifest(diagnostics: List[FrameDiagnostics], filenames: List[str],
+                    total_time: float, cfg: Config) -> Dict[str, Any]:
+    if not diagnostics:
+        return {'error': 'No frames processed'}
+
+    qualities = [d.quality_score for d in diagnostics]
+    sifts = [d.sift_after for d in diagnostics]
+
+    flagged = [{'filename': f, 'index': d.frame_index, 'flags': d.flags}
+               for d, f in zip(diagnostics, filenames) if d.flags]
+
+    return {
+        'version': __version__,
+        'total_frames': len(diagnostics),
+        'total_time': total_time,
+        'quality': {
+            'mean': float(np.mean(qualities)),
+            'min': float(np.min(qualities)),
+            'max': float(np.max(qualities))
+        },
+        'features': {'mean_sift': float(np.mean(sifts))},
+        'flagged_count': len(flagged),
+        'flagged_frames': flagged[:20]
+    }
+
+
+# =============================================================================
+# ARGUMENT PARSER
+# =============================================================================
+
+def create_argument_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description=f"SAM2 Human Body Masking Pipeline v{__version__} - Fully Automated",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  # Fully automatic processing (default, recommended):
+  python sam2_masking_v7_final.py --input-images ./images --output-dir ./masks
+
+  # Force manual mode (not recommended):
+  python sam2_masking_v7_final.py --input-images ./images --output-dir ./masks --prompt-mode manual
+
+The script will automatically detect the human subject and generate prompts.
+Manual mode is only used as a fallback if automatic detection fails.
+        """
+    )
+
+    io = parser.add_argument_group('Input/Output')
+    io.add_argument('--input-images', type=Path, required=True,
+                   help='Directory containing input images')
+    io.add_argument('--output-dir', type=Path, required=True,
+                   help='Directory for output masks and metadata')
+
+    sam2 = parser.add_argument_group('SAM2')
+    sam2.add_argument('--sam2-repo', type=Path,
+                     help='Path to SAM2 repository')
+    sam2.add_argument('--sam2-checkpoint', type=Path,
+                     help='Path to SAM2 checkpoint file')
+    sam2.add_argument('--sam2-config', type=str,
+                     help='SAM2 config name')
+
+    device = parser.add_argument_group('Device')
+    device.add_argument('--device', type=str, choices=['cuda', 'cpu'],
+                       help='Device to use (default: cuda if available)')
+    device.add_argument('--cpu-offload', action='store_true',
+                       help='Offload video frames to CPU to save GPU memory')
+
+    output = parser.add_argument_group('Output')
+    output.add_argument('--save-rgba', action='store_true',
+                       help='Save RGBA images with alpha mask')
+    output.add_argument('--save-npz', action='store_true',
+                       help='Save compressed NPZ mask files')
+    output.add_argument('--enable-visualization', action='store_true',
+                       help='Save debug visualization images')
+
+    prompt = parser.add_argument_group('Prompt Mode')
+    prompt.add_argument('--prompt-mode', type=str, choices=['auto', 'manual'],
+                        default='auto',
+                        help='Prompt mode: auto (default, recommended) or manual (fallback)')
+    prompt.add_argument('--display-width', type=int, default=DEFAULT_DISPLAY_WIDTH,
+                        help='Max display width for manual mode')
+    prompt.add_argument('--display-height', type=int, default=DEFAULT_DISPLAY_HEIGHT,
+                        help='Max display height for manual mode')
+
+    proc = parser.add_argument_group('Processing')
+    proc.add_argument('--disable-edge-refinement', action='store_true',
+                     help='Disable edge refinement')
+    proc.add_argument('--upper-body-only', action='store_true',
+                     help='Focus on upper body only')
+    proc.add_argument('--min-keyframe-interval', type=int, default=10,
+                     help='Minimum frames between keyframes')
+    proc.add_argument('--max-keyframe-interval', type=int, default=40,
+                     help='Maximum frames between keyframes')
+    proc.add_argument('--temporal-window', type=int, default=5,
+                     help='Temporal window size for consistency')
+
+    return parser
+
+
+def args_to_config(args: argparse.Namespace) -> Config:
+    cfg = Config()
+    cfg.input_image_dir = args.input_images
+    cfg.output_dir = args.output_dir
+
+    if args.sam2_repo:
+        cfg.sam2_repo_path = args.sam2_repo
+    if args.sam2_checkpoint:
+        cfg.sam2_checkpoint = args.sam2_checkpoint
+    if args.sam2_config:
+        cfg.sam2_config_name = args.sam2_config
+    if args.device:
+        cfg.device = args.device
+
+    cfg.offload_to_cpu = args.cpu_offload
+    cfg.save_rgba = args.save_rgba
+    cfg.save_npz = args.save_npz
+    cfg.enable_visualization = args.enable_visualization
+    cfg.prompt_mode = PromptMode.AUTO if args.prompt_mode == 'auto' else PromptMode.MANUAL
+    cfg.display_max_width = args.display_width
+    cfg.display_max_height = args.display_height
+    cfg.enable_edge_refinement = not args.disable_edge_refinement
+    cfg.upper_body_only = args.upper_body_only
+    cfg.min_keyframe_interval = args.min_keyframe_interval
+    cfg.max_keyframe_interval = args.max_keyframe_interval
+    cfg.temporal_window_size = args.temporal_window
+
+    return cfg
+
+
+# =============================================================================
+# MAIN PIPELINE
+# =============================================================================
+
+def main() -> int:
+    parser = create_argument_parser()
+    args = parser.parse_args()
+    cfg = args_to_config(args)
+
+    errors = cfg.validate()
+    if errors:
+        print("Configuration errors:")
+        for e in errors:
+            print(f"  - {e}")
+        return 1
+
+    pipeline_logger = PipelineLogger(cfg.output_dir)
+    logger = pipeline_logger.setup()
+    pipeline_logger.log_config(cfg)
+    pipeline_logger.log_system_info()
+
+    output_mgr = OutputManager(cfg.output_dir, logger)
+    output_mgr.setup_directories(cfg)
+
+    memory_mgr = MemoryManager(cfg.gpu_memory_threshold, logger)
+    image_loader = ImageLoader(logger)
+
+    # =========================================================================
+    # STEP 1: Load and validate images
+    # =========================================================================
+    logger.info("")
+    logger.info("Loading images...")
+    images = image_loader.get_sorted_images(cfg.input_image_dir)
+    if not images:
+        logger.error(f"No images found in {cfg.input_image_dir}")
+        return 1
+
+    valid_images, invalid = image_loader.validate_images(images)
+    if invalid:
+        logger.warning(f"Skipping {len(invalid)} invalid images")
+    if not valid_images:
+        logger.error("No valid images")
+        return 1
+
+    total_images = len(valid_images)
+    logger.info(f"Found {total_images} valid images")
+
+    # =========================================================================
+    # STEP 2: Initialize processing components
+    # =========================================================================
+    logger.info("")
+    logger.info("Initializing processing components...")
+    feature_analyzer = FeatureAnalyzer()
+    temporal_buffer = TemporalHistoryBuffer(cfg.temporal_window_size, cfg.ema_alpha)
+    component_selector = ComponentSelector()
+    morphology = MorphologyPipeline(feature_analyzer)
+    edge_refiner = EdgeRefiner()
+    quality_scorer = QualityScorer()
+    keyframe_selector = KeyframeSelector(cfg.min_keyframe_interval, cfg.max_keyframe_interval)
+
+    # Initialize automatic prompt generator with debug support
+    debug_dir = cfg.output_dir / "debug" if cfg.enable_visualization else None
+    auto_prompt_generator = AutomaticPromptGenerator(logger, debug_dir)
+    
+    # Manual GUI only created if needed
+    interactive_gui: Optional[InteractivePromptGUI] = None
+
+    t0 = time.perf_counter()
+
+    # =========================================================================
+    # STEP 3: Load SAM2
+    # =========================================================================
+    logger.info("")
+    logger.info("Loading SAM2...")
+    try:
+        sam2 = SAM2VideoPredictor(cfg, logger)
+    except Exception as e:
+        logger.error(f"Failed to load SAM2: {e}")
+        return 1
+
+    logger.info(f"SAM2 loaded in {time.perf_counter() - t0:.2f}s")
+
+    # =========================================================================
+    # STEP 4: Create frame symlinks for SAM2
+    # =========================================================================
+    frame_dir, idx_map = create_frame_symlinks(valid_images)
+
+    def cleanup():
+        cleanup_frame_symlinks(frame_dir)
+        memory_mgr.force_clear()
+
+    atexit.register(cleanup)
+
+    try:
+        sam2.init_video(frame_dir)
+
+        # Load first image
+        first_bgr = image_loader.load_bgr(valid_images[0])
+        if first_bgr is None:
+            logger.error("Failed to load first image")
+            return 1
+
+        h, w = first_bgr.shape[:2]
+        first_rgb = cv2.cvtColor(first_bgr, cv2.COLOR_BGR2RGB)
+
+        # =====================================================================
+        # STEP 5: PROMPT INITIALIZATION (Critical fix)
+        # =====================================================================
+        logger.info("")
+        logger.info("=" * 60)
+        logger.info("PROMPT INITIALIZATION")
+        logger.info("=" * 60)
+        
+        points: Optional[np.ndarray] = None
+        labels: Optional[np.ndarray] = None
+        initialization_success = False
+        
+        # ---------------------------------------------------------------------
+        # Try AUTOMATIC mode first (unless user explicitly requested manual)
+        # ---------------------------------------------------------------------
+        if cfg.prompt_mode == PromptMode.AUTO:
+            logger.info("")
+            logger.info("Attempting AUTOMATIC prompt initialization...")
+            logger.info("(No user interaction required)")
+            logger.info("")
+            
+            auto_result = auto_prompt_generator.generate_prompts(first_rgb, frame_idx=0)
+            
+            if auto_result.success:
+                points = auto_result.points
+                labels = auto_result.labels
+                
+                fg_count = int(np.sum(labels == 1))
+                bg_count = int(np.sum(labels == 0))
+                
+                logger.info("")
+                logger.info("=" * 60)
+                logger.info("AUTOMATIC PROMPT INITIALIZATION SUCCESSFUL")
+                logger.info("=" * 60)
+                logger.info(f"  Strategy used: {auto_result.strategy_used}")
+                logger.info(f"  Confidence: {auto_result.confidence:.2f}")
+                logger.info(f"  Foreground points: {fg_count}")
+                logger.info(f"  Background points: {bg_count}")
+                if auto_result.bbox:
+                    bx1, by1, bx2, by2 = auto_result.bbox
+                    bbox_w, bbox_h = bx2 - bx1, by2 - by1
+                    bbox_cx, bbox_cy = (bx1 + bx2) / 2, (by1 + by2) / 2
+                    img_cx, img_cy = w / 2, h / 2
+                    logger.info(f"  Detected bbox: ({bx1}, {by1}) to ({bx2}, {by2})")
+                    logger.info(f"  Bbox size: {bbox_w}x{bbox_h} ({bbox_w/w*100:.1f}% x {bbox_h/h*100:.1f}% of image)")
+                    logger.info(f"  Bbox center: ({bbox_cx:.0f}, {bbox_cy:.0f})")
+                    logger.info(f"  Image center: ({img_cx:.0f}, {img_cy:.0f})")
+                    center_offset = np.sqrt((bbox_cx - img_cx)**2 + (bbox_cy - img_cy)**2)
+                    logger.info(f"  Center offset: {center_offset:.0f}px ({center_offset/max(w,h)*100:.1f}% of image)")
+                    
+                    # Warn if bbox seems off-center
+                    if center_offset / max(w, h) > 0.2:
+                        logger.warning(f"  WARNING: Bbox center is significantly off-center!")
+                
+                logger.info("=" * 60)
+                logger.info("")
+                
+                # Log individual prompt points
+                logger.info("  Prompt points:")
+                for i, (pt, lbl) in enumerate(zip(points, labels)):
+                    label_str = "FG" if lbl == 1 else "BG"
+                    logger.info(f"    Point {i}: ({pt[0]:.0f}, {pt[1]:.0f}) = {label_str}")
+                logger.info("")
+                
+                initialization_success = True
+            else:
+                logger.warning("")
+                logger.warning("Automatic initialization failed.")
+                logger.warning(f"Reason: {auto_result.message}")
+                logger.warning("Switching to MANUAL mode as fallback...")
+                logger.warning("")
+                cfg.prompt_mode = PromptMode.MANUAL
+        
+        # ---------------------------------------------------------------------
+        # MANUAL mode (fallback or explicit request)
+        # ---------------------------------------------------------------------
+        if cfg.prompt_mode == PromptMode.MANUAL and not initialization_success:
+            logger.info("")
+            logger.info("MANUAL ANNOTATION MODE")
+            logger.info("Opening interactive window...")
+            logger.info("")
+            
+            # Create GUI only when needed
+            interactive_gui = InteractivePromptGUI(
+                cfg.display_max_width, 
+                cfg.display_max_height, 
+                logger
+            )
+            
+            points, labels, accepted = interactive_gui.collect_prompts(
+                first_rgb, valid_images[0].name, 0
+            )
+            
+            if not accepted or len(points) == 0:
+                logger.error("")
+                logger.error("No points selected. Cannot proceed without prompts.")
+                logger.error("Exiting.")
+                return 1
+            
+            fg_count = int(np.sum(labels == 1))
+            bg_count = int(np.sum(labels == 0))
+            
+            logger.info("")
+            logger.info("Manual annotation complete.")
+            logger.info(f"  Foreground points: {fg_count}")
+            logger.info(f"  Background points: {bg_count}")
+            logger.info("")
+            
+            initialization_success = True
+        
+        # Verify we have valid prompts
+        if not initialization_success or points is None or len(points) == 0:
+            logger.error("Failed to initialize prompts. Exiting.")
+            return 1
+
+        # =====================================================================
+        # STEP 6: Initialize SAM2 with prompts
+        # =====================================================================
+        logger.info("Initializing SAM2 tracking...")
+        sam2.add_points(0, points, labels)
+        logger.info("SAM2 tracking initialized successfully.")
+        logger.info("")
+
+        # =====================================================================
+        # STEP 7: BATCH PROCESSING (fully automated)
+        # =====================================================================
+        logger.info("=" * 60)
+        logger.info(f"PROCESSING {total_images} FRAMES")
+        logger.info("=" * 60)
+        logger.info("Starting SAM2 propagation...")
+        logger.info("(No user interaction required)")
+        logger.info("")
+
+        all_diagnostics: List[FrameDiagnostics] = []
+        prev_mask: Optional[np.ndarray] = None
+        first_frame_debug_saved = False
+        
+        # Store auto_result bbox for debug
+        auto_bbox = auto_result.bbox if (cfg.prompt_mode == PromptMode.AUTO or initialization_success) and 'auto_result' in dir() else None
+        
+        # Process all frames
+        frame_counter = 0
+        
+        for out_idx, obj_ids, logits in sam2.propagate(0, total_images):
+            if out_idx is None:
+                out_idx = frame_counter
+            frame_counter += 1
+
+            frame_start = time.perf_counter()
+
+            bgr = image_loader.load_bgr(valid_images[out_idx])
+            if bgr is None:
+                logger.warning(f"  Frame {out_idx}: Failed to load image, skipping")
+                continue
+
+            gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+
+            try:
+                # Bug 1 fix: Map obj_id to positional index in obj_ids
+                # obj_ids is a tensor/array of object IDs returned for this frame
+                # logits dimension 0 corresponds to len(obj_ids), not the ID value
+                obj_ids_list = obj_ids.tolist() if hasattr(obj_ids, 'tolist') else list(obj_ids)
+                if sam2.obj_id not in obj_ids_list:
+                    logger.warning(f"  Frame {out_idx}: Object ID {sam2.obj_id} not in propagation output, skipping")
+                    continue
+                obj_idx = obj_ids_list.index(sam2.obj_id)
+                
+                # Extract mask and probability map from logits
+                mask_logits = logits[obj_idx]
+                
+                # Debug logging for mask shape
+                logger.debug(f"  Frame {out_idx}: logits[{obj_idx}] type={type(mask_logits)}, "
+                           f"shape={mask_logits.shape if hasattr(mask_logits, 'shape') else 'N/A'}")
+                
+                # Convert to numpy and create binary mask
+                raw_mask_nd = (mask_logits > 0).cpu().numpy().astype(np.uint8) * 255
+                probs_nd = torch.sigmoid(mask_logits).cpu().numpy()
+                
+                logger.debug(f"  Frame {out_idx}: raw_mask shape={raw_mask_nd.shape}, dtype={raw_mask_nd.dtype}")
+                logger.debug(f"  Frame {out_idx}: probs shape={probs_nd.shape}, dtype={probs_nd.dtype}")
+                
+                # Normalize mask to 2D (H, W) - handles (1, H, W), (N, H, W), etc.
+                raw_mask = normalize_mask_to_2d(raw_mask_nd, logger, out_idx)
+                conf = normalize_mask_to_2d(probs_nd.astype(np.float32), logger, out_idx)
+                
+                logger.debug(f"  Frame {out_idx}: Normalized mask shape={raw_mask.shape}, conf shape={conf.shape}")
+                
+            except Exception as e:
+                logger.warning(f"  Frame {out_idx}: Failed to extract mask: {e}")
+                logger.debug(f"  Frame {out_idx}: Traceback: {traceback.format_exc()}")
+                continue
+
+            del logits
+
+            # Ensure confidence map matches expected dimensions
+            if conf.shape != (h, w):
+                logger.debug(f"  Frame {out_idx}: Resizing conf from {conf.shape} to ({h}, {w})")
+                conf = cv2.resize(conf.astype(np.float32), (w, h))
+
+            conf_mean = float(conf.mean())
+
+            # Ensure raw_mask matches expected image dimensions
+            if raw_mask.shape != (h, w):
+                logger.debug(f"  Frame {out_idx}: Resizing raw_mask from {raw_mask.shape} to ({h}, {w})")
+                raw_mask = cv2.resize(raw_mask, (w, h), interpolation=cv2.INTER_NEAREST)
+            
+            # Process mask
+            mask, _ = component_selector.select_best(
+                raw_mask, prev_mask, temporal_buffer.get_previous_centroid()
+            )
+
+            # =========== FIRST FRAME DEBUG VISUALIZATION ===========
+            if out_idx == 0 and not first_frame_debug_saved:
+                logger.info("")
+                logger.info("=" * 60)
+                logger.info("FIRST FRAME DEBUG ANALYSIS")
+                logger.info("=" * 60)
+                
+                # Analyze the raw mask from SAM2
+                raw_fg_pixels = np.count_nonzero(raw_mask > 127)
+                raw_fg_ratio = raw_fg_pixels / (h * w)
+                logger.info(f"  Raw SAM2 mask: {raw_fg_ratio*100:.1f}% foreground (white)")
+                
+                # Analyze selected mask
+                sel_fg_pixels = np.count_nonzero(mask > 127)
+                sel_fg_ratio = sel_fg_pixels / (h * w)
+                logger.info(f"  Selected mask: {sel_fg_ratio*100:.1f}% foreground (white)")
+                
+                # Check for potential inversion
+                if raw_fg_ratio > 0.5:
+                    logger.warning(f"  WARNING: Raw mask has >50% foreground - likely INVERTED!")
+                    logger.warning(f"  SAM2 may be segmenting BACKGROUND instead of FOREGROUND")
+                
+                if sel_fg_ratio > 0.5:
+                    logger.warning(f"  WARNING: Selected mask has >50% foreground - likely INVERTED!")
+                
+                # Save comprehensive debug
+                save_initialization_debug(
+                    output_dir=cfg.output_dir,
+                    image_rgb=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB),
+                    bbox=auto_bbox,
+                    points=points,
+                    labels=labels,
+                    initial_mask=raw_mask,
+                    selected_mask=mask,
+                    logger=logger
+                )
+                
+                first_frame_debug_saved = True
+                logger.info("=" * 60)
+                logger.info("")
+            # ========================================================
+
+            mask_metrics = compute_mask_metrics(mask)
+            is_valid, val_errors = validate_mask(mask, out_idx)
+
+            flicker, _ = temporal_buffer.detect_flicker(mask)
+            curr_state = TemporalState(
+                mask=mask, centroid=mask_metrics['centroid'],
+                area=mask_metrics['area_ratio'], confidence_mean=conf_mean
+            )
+            stability = temporal_buffer.compute_stability(curr_state)
+
+            feat_before = feature_analyzer.analyze_mask(gray, mask)
+            morph_level = MorphologyLevel.from_score(
+                0.4 * conf_mean + 0.3 * stability + 0.3 * min(1, feat_before['sift_count']/200)
+            )
+
+            processed, _ = morphology.process(mask, conf, gray, (h, w), morph_level)
+
+            if cfg.enable_edge_refinement:
+                processed = edge_refiner.refine(processed, gray, conf)
+
+            feat_after = feature_analyzer.analyze_preservation(gray, mask, processed)
+            edge_align = edge_refiner.compute_edge_alignment(processed, gray)
+
+            iou_prev = compute_iou(processed, prev_mask) if prev_mask is not None else None
+            quality, _ = quality_scorer.compute(
+                stability, feat_after['combined_retention'], edge_align, conf_mean, iou_prev
+            )
+
+            recon_score = 0.4 * feat_after['combined_retention'] + 0.3 * edge_align + 0.3 * stability
+
+            temporal_buffer.add_frame(TemporalState(
+                mask=processed.copy(), 
+                centroid=compute_mask_metrics(processed)['centroid'],
+                area=compute_mask_metrics(processed)['area_ratio'], 
+                feature_count=feat_after['sift_after']
+            ))
+
+            flags = []
+            if quality < QUALITY_ACCEPTABLE:
+                flags.append(f"low_quality")
+            if feat_after['sift_after'] < cfg.min_sift_features:
+                flags.append(f"low_features")
+
+            proc_time = (time.perf_counter() - frame_start) * 1000
+
+            diag = FrameDiagnostics(
+                frame_index=out_idx,
+                filename=valid_images[out_idx].name,
+                processing_time_ms=proc_time,
+                gpu_memory_mb=memory_mgr.get_gpu_memory_mb(),
+                area_ratio=mask_metrics['area_ratio'],
+                centroid=mask_metrics['centroid'],
+                temporal_stability=stability,
+                sift_before=feat_before['sift_count'],
+                sift_after=feat_after['sift_after'],
+                sift_retention=feat_after['sift_retention'],
+                combined_retention=feat_after['combined_retention'],
+                confidence_mean=conf_mean,
+                morphology_level=morph_level.name,
+                edge_refinement_applied=cfg.enable_edge_refinement,
+                quality_score=quality,
+                reconstruction_score=recon_score,
+                is_valid=is_valid,
+                validation_errors=val_errors,
+                flags=flags
+            )
+            all_diagnostics.append(diag)
+
+            # Save outputs
+            stem = valid_images[out_idx].stem
+            output_mgr.save_mask(processed, stem)
+            output_mgr.save_masked_image(bgr, processed, valid_images[out_idx].name)
+
+            if cfg.save_rgba:
+                output_mgr.save_rgba(bgr, processed, stem)
+            if cfg.save_npz:
+                output_mgr.save_npz(processed, stem)
+
+            output_mgr.save_metadata(asdict(diag), stem)
+
+            if cfg.enable_visualization:
+                overlay = create_debug_overlay(bgr, processed, diag)
+                output_mgr.save_debug_visualization(overlay, stem)
+
+            prev_mask = processed
+            memory_mgr.maybe_clear_cache()
+
+            # Progress update (single line, overwritten)
+            progress = (out_idx + 1) / total_images * 100
+            print(f"  Processing: {out_idx + 1}/{total_images} ({progress:.1f}%) "
+                  f"Q={quality:.2f} SIFT={feat_after['sift_after']}   ", end="\r")
+
+        # Clear the progress line
+        print()
+
+        # =====================================================================
+        # STEP 8: Save manifest and summary
+        # =====================================================================
+        total_time = time.perf_counter() - t0
+        manifest = build_manifest(
+            all_diagnostics, [p.name for p in valid_images], total_time, cfg
+        )
+        output_mgr.save_manifest(manifest)
+
+        # Bug 3 fix: Guard final summary against empty diagnostics
+        if not all_diagnostics or 'error' in manifest:
+            logger.error("")
+            logger.error("=" * 60)
+            logger.error("PROCESSING FAILED")
+            logger.error("=" * 60)
+            logger.error("No frames were successfully masked.")
+            logger.error(f"  Total frames attempted: {total_images}")
+            logger.error(f"  Frames successfully processed: {len(all_diagnostics)}")
+            logger.error("  Check logs above for earlier errors (e.g., tensor indexing or prompt detection).")
+            logger.error("=" * 60)
+            return 1
+
+        # Final summary
+        logger.info("")
+        logger.info("=" * 60)
+        logger.info("PROCESSING COMPLETE")
+        logger.info("=" * 60)
+        logger.info(f"  Total frames processed: {len(all_diagnostics)}")
+        logger.info(f"  Total time: {total_time:.1f}s ({len(all_diagnostics)/total_time:.2f} fps)")
+        logger.info(f"  Average quality: {manifest['quality']['mean']:.3f}")
+        logger.info(f"  Average SIFT features: {manifest['features']['mean_sift']:.0f}")
+        logger.info(f"  Flagged frames: {manifest['flagged_count']}")
+        logger.info(f"  Output directory: {cfg.output_dir}")
+        logger.info("=" * 60)
+        logger.info("")
+        logger.info("Ready for COLMAP reconstruction.")
+        logger.info("")
+
+        sam2.reset()
+
+    except KeyboardInterrupt:
+        logger.info("")
+        logger.info("Processing interrupted by user.")
+        return 130
+    except Exception as e:
+        logger.error(f"Processing failed: {e}")
+        logger.error(traceback.format_exc())
+        return 1
+    finally:
+        cleanup()
+        atexit.unregister(cleanup)
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+

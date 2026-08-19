@@ -1,0 +1,56 @@
+{
+    "schema_version": "1.0",
+    "run_id": "session_001_static_20260810_103702",
+    "experiment_type": "static_raw_baseline",
+    "sensor": {
+        "manufacturer": "SLAMTEC",
+        "model": "RP-LiDAR A1M8",
+        "serial_port": "/dev/ttyUSB0",
+        "baudrate": 115200,
+        "scan_mode": "normal",
+        "device_info": {
+            "model": 24,
+            "firmware": [
+                1,
+                29
+            ],
+            "hardware": 7,
+            "serialnumber": "8E9CFA89C7E19EC8BCE499F0054B5670"
+        },
+        "health": [
+            "Good",
+            0
+        ]
+    },
+    "acquisition": {
+        "warmup_revolutions": 3,
+        "requested_revolutions": 30,
+        "recorded_revolutions": 30,
+        "start_utc": "2026-08-10T05:37:02.831233+00:00",
+        "end_utc": "2026-08-10T05:37:08.756646+00:00",
+        "completed_successfully": true
+    },
+    "raw_data_policy": {
+        "zero_distance_preserved": true,
+        "quality_preserved": true,
+        "polar_measurements_preserved": true,
+        "filtering_applied": false,
+        "xyz_conversion_applied": false,
+        "raw_file_should_not_be_modified": true
+    },
+    "summary": {
+        "total_raw_measurements": 8049,
+        "valid_measurements": 2287,
+        "zero_distance_measurements": 5762,
+        "valid_percentage": 28.41346751149211,
+        "min_angle_deg": 0.21875,
+        "max_angle_deg": 359.15625,
+        "min_valid_distance_mm": 485.5,
+        "max_valid_distance_mm": 7951.0
+    },
+    "files": {
+        "raw_csv": "/home/hamza/3D_Torso_Project/lidar_project/data/raw/session_001/scans/session_001_static_20260810_103702_raw.csv",
+        "metadata_json": "/home/hamza/3D_Torso_Project/lidar_project/data/raw/session_001/metadata/session_001_static_20260810_103702_metadata.json"
+    },
+    "notes": "Initial static baseline acquisition. No filtering or Cartesian conversion has been applied."
+}
